@@ -72,7 +72,7 @@ async function processCycle(env){
    await env.DB.batch([
     env.DB.prepare("INSERT INTO paper_positions(chain,address,symbol,entry_price,last_price,units,stake,opened_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(c.chain,c.address,c.symbol,c.priceUsd,c.priceUsd,5/c.priceUsd,5,now,now),
     env.DB.prepare("INSERT OR IGNORE INTO paper_seen(token_key,first_seen) VALUES(?,?)").bind(c.chain+":"+c.address,now),
-    env.DB.prepare("UPDATE engine_state SET balance=balance-5 WHERE id=1").run()
+    env.DB.prepare("UPDATE engine_state SET balance=balance-5 WHERE id=1")
    ]);
    active.add(c.chain+":"+c.address);
   }
