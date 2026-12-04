@@ -81,7 +81,7 @@ async function processCycle(env){
 }
 export default {
  async scheduled(event,env,ctx){ctx.waitUntil(processCycle(env))},
- async fetch(request,env){
+ async fetch(request,env,ctx){
   if(request.method==="OPTIONS")return new Response(null,{headers:CORS});
   const u=new URL(request.url);
   if(u.pathname==="/api/health")return json({ok:true,service:"Human Greed Hunter AI",mode:"PAPER_ONLY",version:"0.2.0",serverEngine:true});
@@ -92,7 +92,7 @@ export default {
     if(request.method==="GET")return json({ok:true,...await state(env)});
     if(request.method==="POST"){
      const body=await request.json(),action=body.action;
-     if(action==="start")await env.DB.prepare("UPDATE engine_state SET running=1,last_error=NULL WHERE id=1").run();
+     if(action==="start"){await env.DB.prepare("UPDATE engine_state SET running=1,last_error=NULL WHERE id=1").run();ctx.waitUntil(processCycle(env));}
      else if(action==="stop")await env.DB.prepare("UPDATE engine_state SET running=0 WHERE id=1").run();
      else if(action==="reset"){
       await env.DB.batch([
