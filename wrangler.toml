@@ -9,7 +9,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "human-greed-hunter-db"
-database_id = "REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID"
+database_id = "a6f227bc-396e-4a36-a708-fbd203cb85dd"
 
 [triggers]
 crons = ["* * * * *"]
