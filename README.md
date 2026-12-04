@@ -1,44 +1,47 @@
 # Human Greed Hunter AI
 
-Multi-chain meme-token scanner with a server-side autonomous **paper-trading-only** engine.
+Multi-chain meme-token scanner dengan engine **paper-trading-only** yang berjalan otonom di server (Cloudflare Worker + D1, cron tiap menit).
 
-## Included
-- DexScreener discovery for Solana, Ethereum, Base and BNB Chain.
-- RugCheck and GoPlus lookups where available. Unknown or flagged results are blocked from paper entries.
-- $50 simulated wallet, $5 per position, maximum 3 concurrent positions.
-- Simulated stop loss 12%, take profit 25%, daily realized-loss circuit breaker $5.
-- Cloudflare Cron Trigger runs the engine once per minute while START is enabled.
-- D1 stores engine state, paper positions and trade history. The dashboard can close; the server continues.
-- START performs an immediate server scan, then scheduled scans continue automatically. STOP disables the server engine.
+## Fitur
+- Discovery DexScreener untuk Solana, Ethereum, Base dan BNB Chain.
+- Cek keamanan via RugCheck dan GoPlus. Hasil UNKNOWN atau RISK diblokir dari entry.
+- Wallet simulasi $50, $5 per posisi, maksimal 3 posisi terbuka.
+- Stop loss 12%, take profit 25%, batas rugi harian $5 (circuit breaker).
+- **Engine menyala otomatis** setelah deploy. Tidak perlu menekan START, dan dashboard tidak perlu dibuka.
+- Setiap posisi dicek harganya **langsung per token** setiap cycle, jadi stop loss/take profit tetap jalan walau token sudah tidak masuk daftar scan.
+- Kunci (lock) di D1 mencegah dua cycle berjalan bersamaan.
+- **Log transaksi** setiap BUY dan SELL (tabel `paper_orders`) dan **laporan untung-rugi** lengkap di dashboard dan `GET /api/report`.
+- Simulasi biaya **1% per transaksi** (fee + slippage), diatur lewat `SIM_COST_PCT` di `src/index.js` (0 = nonaktif).
 
-## One-time Cloudflare setup
-1. In Cloudflare Dashboard, open **Workers & Pages → D1 SQL Database → Create database**.
-2. Name it exactly `human-greed-hunter-db`.
-3. Copy its **Database ID** and replace `REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID` in `wrangler.toml`.
-4. In the GitHub-connected Worker build settings, use deploy command:
+## Setup Cloudflare (sekali saja)
+1. Database D1 bernama `human-greed-hunter-db` dan `database_id` di `wrangler.toml` sudah terpasang.
+2. Deploy command pada build settings:
    `npx wrangler d1 migrations apply human-greed-hunter-db --remote && npx wrangler deploy`
-5. Save and deploy. The migration in `migrations/0001_initial.sql` creates the required tables.
+   Migrasi `0001` dan `0002` dijalankan otomatis (0002 menambah log transaksi, lock, dan menyalakan engine).
+3. Pasang kunci admin: **Worker > Settings > Variables and Secrets > Add** → tipe **Secret**, nama `ADMIN_KEY`, isi dengan kata sandi panjang buatanmu.
+   - Tanpa `ADMIN_KEY`, engine **tetap jalan otomatis**, tetapi tombol STOP / LANJUTKAN / RESET ditolak (aman secara default).
 
-The Database ID is an identifier, not a password. Never share Cloudflare API tokens, wallet private keys or seed phrases.
+Database ID bukan password. Jangan pernah membagikan API token Cloudflare, private key wallet, atau seed phrase.
 
-## Runtime
-- Press START once. The Worker performs an immediate cycle and the Cron Trigger continues once per minute.
-- Keep the dashboard open only to view live status; it is not required for server-side execution.
-- STOP disables future cycles. A cycle already in progress may finish.
-- If a data provider is unavailable, the engine records the error and tries again on the next scheduled cycle.
-- The dashboard refreshes server state periodically; SCAN NOW is only a manual diagnostic scan.
+## Cara kerja
+- Cron Trigger menjalankan satu cycle tiap menit selama engine berstatus running.
+- Cycle: (1) cek harga posisi terbuka → tutup bila stop loss/take profit atau tidak ada data harga > 1 jam, (2) bila ada slot dan saldo, scan kandidat dan buka posisi baru. Semua aksi tercatat di log transaksi.
+- STOP menghentikan cycle berikutnya (cycle yang sedang berjalan boleh selesai). LANJUTKAN menyalakan lagi. RESET menghapus semua riwayat dan mengembalikan saldo ke $50.
+- Jika provider data gagal, error dicatat dan dicoba lagi di menit berikutnya.
+- Jumlah token yang dicek per scan dibatasi (`SCAN_LIMIT`) supaya muat di batas subrequest paket gratis Cloudflare.
 
-## Important limitations
-This project does not submit blockchain transactions, connect a wallet, or trade real funds. The score is a deterministic heuristic, not a trained AI model or a pump prediction. A clean third-party security result is not a guarantee that a token is safe. Cron execution is once per minute, not every 30 seconds. Paper fills use observed market prices and do not model real slippage, fees or execution latency.
+## Batasan penting
+Proyek ini tidak mengirim transaksi blockchain, tidak terhubung ke wallet, dan tidak memperdagangkan dana asli. Skor adalah heuristik deterministik, bukan model AI terlatih dan bukan prediksi pump. Hasil bersih dari pihak ketiga bukan jaminan token aman. Cron berjalan paling cepat tiap menit. Hasil paper trading **tidak menjamin** hasil dengan uang asli: likuiditas, slippage, biaya jaringan, dan latensi nyata bisa jauh lebih buruk. Evaluasi riwayat minimal beberapa minggu sebelum mempertimbangkan versi riil.
 
-## Run locally
-Requires Node.js 20+.
+## Jalankan lokal
+Butuh Node.js 20+.
 
     npm install
     npm run dev
 
 ## API
-- GET /api/health
-- GET /api/scan
-- GET /api/engine
-- POST /api/engine with `{"action":"start"}`, `{"action":"stop"}`, or `{"action":"reset"}`
+- `GET /api/health`
+- `GET /api/scan` — scan manual (hanya tampilan)
+- `GET /api/report` — laporan lengkap: ringkasan, posisi, per hari, per alasan keluar, log transaksi, riwayat trade
+- `GET /api/engine` — status engine
+- `POST /api/engine` dengan header `x-admin-key` dan body `{"action":"start"}`, `{"action":"stop"}`, atau `{"action":"reset"}`

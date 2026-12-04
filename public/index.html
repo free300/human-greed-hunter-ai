@@ -1,31 +1,216 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1220"><title>Human Greed Hunter AI</title><style>
-*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#e5edf8;font:15px system-ui,Arial}.wrap{max-width:1050px;margin:auto;padding:16px}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.muted{color:#91a4bd;font-size:12px}.pill,.tag{padding:6px 9px;border:1px solid #34516e;border-radius:20px;font-size:12px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.card{background:#142238;border:1px solid #293d56;border-radius:13px;padding:13px;margin:12px 0;min-width:0}.metric{font-size:23px;font-weight:800;margin-top:6px}.actions{display:flex;gap:8px;flex-wrap:wrap}button{padding:11px 14px;border:0;border-radius:9px;background:#34d399;color:#06251b;font-weight:800}button.alt{background:#2a3d56;color:white}button.stop{background:#843b48;color:white}.warn{background:#392d19;border:1px solid #71552a;color:#ffdb9b;padding:12px;border-radius:10px;font-size:12px;line-height:1.5}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:650px;font-size:13px}td,th{text-align:left;padding:10px;border-bottom:1px solid #293d56}th{color:#91a4bd}.good{color:#8fe3bb}.bad{color:#ff9292}.unknown{color:#ffd27a}@media(max-width:650px){.grid{grid-template-columns:repeat(2,1fr)}.metric{font-size:20px}}</style></head><body><main class="wrap">
-<header class="top"><div><b style="font-size:21px">🦅 HUMAN GREED HUNTER AI</b><div class="muted">Multi-chain meme scanner · Autonomous paper engine</div></div><span class="pill" id="status">STOPPED · PAPER ONLY</span></header>
-<div class="warn">SIMULASI SAJA — tidak mengirim order ke blockchain atau exchange. Skor adalah heuristik, bukan prediksi pump. Security UNKNOWN/REVIEW tidak boleh masuk posisi. Tetap buka halaman ini agar loop otomatis berjalan.</div>
-<section class="grid"><div class="card"><div class="muted">Paper balance</div><div class="metric" id="balance">$50.00</div></div><div class="card"><div class="muted">Equity</div><div class="metric" id="equity">$50.00</div></div><div class="card"><div class="muted">Realized P/L</div><div class="metric" id="pnl">$0.00</div></div><div class="card"><div class="muted">Open positions</div><div class="metric" id="count">0 / 3</div></div></section>
-<div class="actions"><button id="start">▶ START ENGINE</button><button class="stop" id="stop">■ STOP</button><button class="alt" id="scan">SCAN NOW</button><button class="alt" id="reset">RESET WALLET</button></div><p class="muted" id="last">Belum scan.</p>
-<section class="card"><b>Market candidates</b><div class="scroll"><table><thead><tr><th>Token</th><th>Chain</th><th>Score</th><th>24h</th><th>Liquidity</th><th>Security</th><th>Price</th></tr></thead><tbody id="candidates"><tr><td colspan="7">Tekan SCAN NOW.</td></tr></tbody></table></div></section>
-<section class="card"><b>Open paper positions</b><div class="scroll"><table><thead><tr><th>Token</th><th>Entry</th><th>Last</th><th>Units</th><th>P/L</th><th></th></tr></thead><tbody id="positions"><tr><td colspan="6">Belum ada posisi.</td></tr></tbody></table></div></section>
-<section class="card"><b>Trade history</b><div class="scroll"><table><thead><tr><th>Waktu</th><th>Token</th><th>Entry</th><th>Exit</th><th>P/L</th><th>Reason</th></tr></thead><tbody id="history"><tr><td colspan="6">Belum ada transaksi.</td></tr></tbody></table></div></section><p class="muted">Market data: DexScreener · Security: RugCheck/GoPlus where available · Paper wallet tersimpan di localStorage browser.</p>
-</main><script>
-const KEY="hgh-paper-v1",STAKE=5,MAX=3,SL=.12,TP=.25,SCAN_MS=30000,RETRY_MIN_MS=5000,RETRY_MAX_MS=60000;let s=load(),running=false,timer=null,latest=[],scanBusy=false,retryMs=RETRY_MIN_MS,loopId=0;
-function fresh(){return{balance:50,realized:0,positions:[],history:[],day:new Date().toISOString().slice(0,10),loss:0,seen:[]}}
-function load(){try{return JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){return fresh()}}
-function save(){localStorage.setItem(KEY,JSON.stringify(s));render()}
-function usd(n){return "$"+Number(n||0).toFixed(2)}
-function safe(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function el(id){return document.getElementById(id)}
-function render(){let u=s.positions.reduce((a,p)=>a+(p.price-p.entry)*p.units,0);el("balance").textContent=usd(s.balance);el("equity").textContent=usd(s.balance+u);el("pnl").textContent=usd(s.realized);el("count").textContent=s.positions.length+" / "+MAX;el("status").textContent=running?"RUNNING · PAPER ONLY":"STOPPED · PAPER ONLY";el("start").disabled=running;
-el("positions").innerHTML=s.positions.length?s.positions.map(p=>{let v=(p.price-p.entry)*p.units;return "<tr><td>"+safe(p.symbol)+"</td><td>"+usd(p.entry)+"</td><td>"+usd(p.price)+"</td><td>"+p.units.toFixed(4)+"</td><td class=\""+(v>=0?"good":"bad")+"\">"+usd(v)+"</td><td>Otomatis oleh server</td></tr>"}).join(""):"<tr><td colspan=\"6\">Belum ada posisi.</td></tr>";
-el("history").innerHTML=s.history.slice(0,25).map(t=>"<tr><td>"+new Date(t.time).toLocaleString("id-ID")+"</td><td>"+safe(t.symbol)+"</td><td>"+usd(t.entry)+"</td><td>"+usd(t.exit)+"</td><td>"+usd(t.pnl)+"</td><td>"+safe(t.reason)+"</td></tr>").join("")||"<tr><td colspan='6'>Belum ada transaksi.</td></tr>"}
-function showCandidates(a){el('candidates').innerHTML=a.map(c=>"<tr><td><b>"+safe(c.symbol)+"</b><div class='muted'>"+safe(c.name)+"</div></td><td>"+safe(c.chain)+"</td><td>"+c.score+"/100</td><td>"+c.change24h+"%</td><td>"+usd(c.liquidityUsd)+"</td><td class='"+(c.security.status==="RISK"?"bad":c.security.status==="SAFE"?"good":"unknown")+"'>"+safe(c.security.status)+"</td><td>"+usd(c.priceUsd)+"</td></tr>").join("")||"<tr><td colspan='7'>Tidak ada kandidat.</td></tr>"}
-function closePos(i,reason){let p=s.positions[i];if(!p)return;let proceeds=p.units*p.price,profit=proceeds-p.stake;s.balance+=proceeds;s.realized+=profit;if(profit<0)s.loss+=-profit;s.history.unshift({time:Date.now(),symbol:p.symbol,entry:p.entry,exit:p.price,pnl:profit,reason});s.positions.splice(i,1);save()}window.closePos=closePos;
-function update(a){for(let i=s.positions.length-1;i>=0;i--){let p=s.positions[i],c=a.find(x=>x.chain===p.chain&&x.address===p.address);if(c&&c.priceUsd>0)p.price=c.priceUsd;let change=p.price/p.entry-1;if(change<=-SL)closePos(i,"STOP LOSS");else if(change>=TP)closePos(i,"TAKE PROFIT")}}
-function enter(a){let day=new Date().toISOString().slice(0,10);if(day!==s.day){s.day=day;s.loss=0}if(s.loss>=5)return;for(let c of a){if(s.positions.length>=MAX||s.balance<STAKE)break;let k=c.chain+":"+c.address;if(s.seen.includes(k))continue;if(c.score<68||c.security.status!=="SAFE"||c.liquidityUsd<20000||c.volume24hUsd<30000||c.txns24h<50||!c.priceUsd)continue;s.balance-=STAKE;s.positions.push({chain:c.chain,address:c.address,symbol:c.symbol,entry:c.priceUsd,price:c.priceUsd,units:STAKE/c.priceUsd,stake:STAKE});s.seen.push(k)}}
-async function scanNow(){if(scanBusy)return false;scanBusy=true;try{let r=await fetch("/api/scan",{cache:"no-store"}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Scan gagal");latest=d.candidates||[];showCandidates(latest);el("last").textContent="Scan manual "+new Date(d.scannedAt).toLocaleString("id-ID")+" · "+latest.length+" kandidat. Engine server mengelola posisi.";return true}catch(e){el("last").textContent="Scan gagal: "+e.message;throw e}finally{scanBusy=false}}
-async function syncRemote(){const r=await fetch("/api/engine",{cache:"no-store"}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Engine server belum siap");running=!!d.running;s={...s,balance:Number(d.balance??50),realized:Number(d.realized??0),loss:Number(d.loss??0),day:d.day||s.day,positions:(d.positions||[]).map(p=>({chain:p.chain,address:p.address,symbol:p.symbol,entry:Number(p.entry_price),price:Number(p.last_price),units:Number(p.units),stake:Number(p.stake)})),history:(d.history||[]).map(t=>({time:t.closed_at,symbol:t.symbol,entry:Number(t.entry_price),exit:Number(t.exit_price),pnl:Number(t.pnl),reason:t.reason}))};render();if(d.last_scan)el("last").textContent="Server scan terakhir: "+new Date(d.last_scan).toLocaleString("id-ID");if(d.last_error)el("last").textContent="Server error: "+d.last_error}
-async function startEngine(){if(running)return;el("last").textContent="Mengaktifkan engine server…";try{const r=await fetch("/api/engine",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"start"})});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Gagal mengaktifkan engine");await syncRemote()}catch(e){el("last").textContent="Belum aktif: "+e.message}}
-async function stopEngine(){try{const r=await fetch("/api/engine",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"stop"})});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Gagal menghentikan engine");await syncRemote()}catch(e){el("last").textContent="Gagal STOP: "+e.message}}
-el('start').onclick=startEngine;el('stop').onclick=stopEngine;el('scan').onclick=()=>scanNow().catch(e=>alert(e.message));el('reset').onclick=async()=>{if(confirm("Reset paper wallet server ke $50 dan hapus riwayat?")){try{const r=await fetch("/api/engine",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"reset"})});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Reset gagal");await syncRemote();showCandidates([])}catch(e){el("last").textContent="Reset gagal: "+e.message}}};
-render();syncRemote().catch(e=>el("last").textContent="Koneksi engine server: "+e.message);setInterval(()=>syncRemote().catch(e=>el("last").textContent="Koneksi server terputus: "+e.message),10000);
-</script></body></html>
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>Human Greed Hunter AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#e5edf8;font:15px system-ui,Arial}
+.wrap{max-width:1100px;margin:auto;padding:16px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.muted{color:#91a4bd;font-size:12px}
+.pill{padding:6px 9px;border:1px solid #34516e;border-radius:20px;font-size:12px}
+.pill.on{border-color:#34d399;color:#8fe3bb}
+.pill.off{border-color:#843b48;color:#ff9292}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.card{background:#142238;border:1px solid #293d56;border-radius:13px;padding:13px;margin:12px 0;min-width:0}
+.grid .card{margin:0}
+.metric{font-size:23px;font-weight:800;margin-top:6px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+button{padding:11px 14px;border:0;border-radius:9px;background:#34d399;color:#06251b;font-weight:800}
+button.alt{background:#2a3d56;color:white}
+button.stop{background:#843b48;color:white}
+.warn{background:#392d19;border:1px solid #71552a;color:#ffdb9b;padding:12px;border-radius:10px;font-size:12px;line-height:1.5;margin-top:12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:620px;font-size:13px}
+td,th{text-align:left;padding:9px 10px;border-bottom:1px solid #293d56;white-space:nowrap}
+th{color:#91a4bd}
+.good{color:#8fe3bb}
+.bad{color:#ff9292}
+.unknown{color:#ffd27a}
+h2{font-size:15px;margin:0 0 8px}
+.kv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.kv div{background:#0f1b2e;border-radius:9px;padding:9px}
+.kv b{display:block;font-size:16px;margin-top:3px}
+@media(max-width:700px){.grid,.kv{grid-template-columns:repeat(2,1fr)}.metric{font-size:20px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="top">
+  <div>
+    <b style="font-size:21px">🦅 HUMAN GREED HUNTER AI</b>
+    <div class="muted">Multi-chain meme scanner · Engine paper trading otonom</div>
+  </div>
+  <span class="pill" id="status">MEMUAT…</span>
+</header>
+<div class="warn" id="warn">SIMULASI SAJA — tidak mengirim order ke blockchain atau exchange. Engine berjalan sendiri di server (cron tiap menit); halaman ini hanya untuk memantau. Skor adalah heuristik, bukan prediksi pump.</div>
+
+<section class="grid">
+  <div class="card"><div class="muted">Equity (kas + posisi)</div><div class="metric" id="equity">-</div></div>
+  <div class="card"><div class="muted">Total untung/rugi</div><div class="metric" id="total">-</div></div>
+  <div class="card"><div class="muted">Realized P/L</div><div class="metric" id="realized">-</div></div>
+  <div class="card"><div class="muted">Unrealized P/L</div><div class="metric" id="unrealized">-</div></div>
+  <div class="card"><div class="muted">Kas</div><div class="metric" id="cash">-</div></div>
+  <div class="card"><div class="muted">Posisi terbuka</div><div class="metric" id="count">-</div></div>
+  <div class="card"><div class="muted">Win rate</div><div class="metric" id="winrate">-</div></div>
+  <div class="card"><div class="muted">Fee + slippage simulasi</div><div class="metric" id="fees">-</div></div>
+</section>
+
+<div class="actions">
+  <button class="stop" id="stop">■ STOP</button>
+  <button id="start">▶ LANJUTKAN</button>
+  <button class="alt" id="scan">SCAN NOW</button>
+  <button class="alt" id="reset">RESET WALLET</button>
+</div>
+<p class="muted" id="last">Memuat laporan…</p>
+
+<section class="card">
+  <h2>Ringkasan laporan</h2>
+  <div class="kv" id="summary"></div>
+</section>
+
+<section class="card">
+  <h2>Untung/rugi per hari</h2>
+  <div class="scroll"><table><thead><tr><th>Tanggal</th><th>Trade</th><th>P/L</th></tr></thead><tbody id="days"></tbody></table></div>
+</section>
+
+<section class="card">
+  <h2>Per alasan keluar</h2>
+  <div class="scroll"><table><thead><tr><th>Alasan</th><th>Trade</th><th>P/L</th></tr></thead><tbody id="reasons"></tbody></table></div>
+</section>
+
+<section class="card">
+  <h2>Posisi terbuka</h2>
+  <div class="scroll"><table><thead><tr><th>Token</th><th>Chain</th><th>Dibuka</th><th>Harga masuk</th><th>Harga terakhir</th><th>Nilai</th><th>P/L</th><th>P/L %</th></tr></thead><tbody id="positions"></tbody></table></div>
+</section>
+
+<section class="card">
+  <h2>Log transaksi beli/jual (50 terakhir)</h2>
+  <div class="scroll"><table><thead><tr><th>Waktu</th><th>Sisi</th><th>Token</th><th>Harga</th><th>Jumlah</th><th>USD</th><th>Fee</th><th>P/L</th><th>Alasan</th><th>Saldo</th></tr></thead><tbody id="orders"></tbody></table></div>
+</section>
+
+<section class="card">
+  <h2>Riwayat trade selesai (50 terakhir)</h2>
+  <div class="scroll"><table><thead><tr><th>Ditutup</th><th>Token</th><th>Masuk</th><th>Keluar</th><th>Durasi</th><th>P/L</th><th>P/L %</th><th>Alasan</th></tr></thead><tbody id="trades"></tbody></table></div>
+</section>
+
+<section class="card">
+  <h2>Kandidat market</h2>
+  <div class="scroll"><table><thead><tr><th>Token</th><th>Chain</th><th>Score</th><th>24h</th><th>Likuiditas</th><th>Security</th><th>Harga</th></tr></thead><tbody id="candidates"><tr><td colspan="7">Tekan SCAN NOW.</td></tr></tbody></table></div>
+</section>
+
+<p class="muted">Data pasar: DexScreener · Security: RugCheck/GoPlus bila tersedia · Hasil simulasi tidak menjamin hasil dengan uang asli (likuiditas, slippage, dan latensi nyata berbeda).</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const safe = x => String(x ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const usd = n => { n = Number(n || 0); return (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2); };
+const sgn = n => { n = Number(n || 0); return (n < 0 ? "-$" : "+$") + Math.abs(n).toFixed(2); };
+const px = n => { n = Number(n || 0); return n >= 1 ? "$" + n.toFixed(4) : "$" + n.toPrecision(4); };
+const pc = n => (n == null ? "-" : (Number(n) * 100).toFixed(1) + "%");
+const spc = n => (n == null ? "-" : (Number(n) >= 0 ? "+" : "") + (Number(n) * 100).toFixed(1) + "%");
+const cls = n => (Number(n) >= 0 ? "good" : "bad");
+const when = t => (t ? new Date(t).toLocaleString("id-ID") : "-");
+const dur = m => (m == null ? "-" : m < 60 ? m + " mnt" : Math.floor(m / 60) + " j " + (m % 60) + " mnt");
+const td = (v, c) => "<td" + (c ? ' class="' + c + '"' : "") + ">" + v + "</td>";
+const empty = (n, msg) => '<tr><td colspan="' + n + '">' + msg + "</td></tr>";
+
+let adminKey = "";
+try { adminKey = sessionStorage.getItem("hgh-admin") || ""; } catch (e) {}
+
+function render(r) {
+  const s = r.summary, e = r.engine;
+  $("status").textContent = (e.running ? "RUNNING" : "STOPPED") + " · PAPER ONLY";
+  $("status").className = "pill " + (e.running ? "on" : "off");
+  $("equity").textContent = usd(s.equity);
+  $("total").textContent = sgn(s.total_pnl) + " (" + spc(s.total_return_pct) + ")";
+  $("total").className = "metric " + cls(s.total_pnl);
+  $("realized").textContent = sgn(s.realized_pnl);
+  $("realized").className = "metric " + cls(s.realized_pnl);
+  $("unrealized").textContent = sgn(s.unrealized_pnl);
+  $("unrealized").className = "metric " + cls(s.unrealized_pnl);
+  $("cash").textContent = usd(s.cash);
+  $("count").textContent = s.open_positions + " / " + r.config.max_positions;
+  $("winrate").textContent = pc(s.win_rate);
+  $("fees").textContent = usd(s.fees_paid);
+  $("warn").textContent = "SIMULASI SAJA — tidak mengirim order ke blockchain atau exchange. Engine berjalan sendiri di server (cron tiap menit); halaman ini hanya untuk memantau. Biaya simulasi " + (r.config.sim_cost_pct * 100).toFixed(1) + "% per transaksi (fee + slippage). Skor adalah heuristik, bukan prediksi pump.";
+
+  const kv = [
+    ["Modal awal", usd(s.start_balance)], ["Trade selesai", s.closed_trades], ["Menang / Kalah", s.wins + " / " + s.losses],
+    ["Rata-rata menang", s.avg_win == null ? "-" : sgn(s.avg_win)], ["Rata-rata kalah", s.avg_loss == null ? "-" : sgn(s.avg_loss)],
+    ["Trade terbaik", s.best_trade == null ? "-" : sgn(s.best_trade)], ["Trade terburuk", s.worst_trade == null ? "-" : sgn(s.worst_trade)],
+    ["Profit factor", s.profit_factor == null ? "-" : s.profit_factor.toFixed(2)],
+    ["Jumlah transaksi", s.orders], ["Rugi hari ini", usd(e.daily_loss) + " / " + usd(r.config.daily_loss_limit)],
+    ["Stake per posisi", usd(r.config.stake)], ["Stop loss / Take profit", pc(r.config.stop_loss) + " / " + pc(r.config.take_profit)]
+  ];
+  $("summary").innerHTML = kv.map(x => "<div>" + safe(x[0]) + "<b>" + safe(x[1]) + "</b></div>").join("");
+
+  $("days").innerHTML = r.by_day.length ? r.by_day.map(d => "<tr>" + td(safe(d.day)) + td(d.trades) + td(sgn(d.pnl), cls(d.pnl)) + "</tr>").join("") : empty(3, "Belum ada trade selesai.");
+  $("reasons").innerHTML = r.by_reason.length ? r.by_reason.map(d => "<tr>" + td(safe(d.reason)) + td(d.trades) + td(sgn(d.pnl), cls(d.pnl)) + "</tr>").join("") : empty(3, "Belum ada trade selesai.");
+  $("positions").innerHTML = r.positions.length ? r.positions.map(p =>
+    "<tr>" + td("<b>" + safe(p.symbol) + "</b>") + td(safe(p.chain)) + td(when(p.opened_at)) + td(px(p.entry_price)) + td(px(p.last_price)) +
+    td(usd(p.value)) + td(sgn(p.pnl), cls(p.pnl)) + td(spc(p.pnl_pct), cls(p.pnl)) + "</tr>").join("") : empty(8, "Belum ada posisi terbuka.");
+  $("orders").innerHTML = r.orders.length ? r.orders.map(o =>
+    "<tr>" + td(when(o.ts)) + td(safe(o.side), o.side === "BUY" ? "good" : "bad") + td("<b>" + safe(o.symbol) + "</b>") + td(px(o.price)) +
+    td(Number(o.units).toFixed(4)) + td(usd(o.usd)) + td(usd(o.fee)) + td(o.pnl == null ? "-" : sgn(o.pnl), o.pnl == null ? "" : cls(o.pnl)) +
+    td(safe(o.reason || "")) + td(usd(o.balance_after)) + "</tr>").join("") : empty(10, "Belum ada transaksi.");
+  $("trades").innerHTML = r.trades.length ? r.trades.map(t =>
+    "<tr>" + td(when(t.closed_at)) + td("<b>" + safe(t.symbol) + "</b>") + td(px(t.entry_price)) + td(px(t.exit_price)) + td(dur(t.hold_minutes)) +
+    td(sgn(t.pnl), cls(t.pnl)) + td(spc(t.pnl_pct), cls(t.pnl)) + td(safe(t.reason)) + "</tr>").join("") : empty(8, "Belum ada trade selesai.");
+
+  let msg = "Laporan " + when(r.generated_at);
+  if (e.last_scan) msg += " · cycle server terakhir " + when(e.last_scan);
+  if (e.last_error) msg += " · ERROR server: " + e.last_error;
+  $("last").textContent = msg;
+}
+
+async function refresh() {
+  try {
+    const res = await fetch("/api/report", { cache: "no-store" });
+    const r = await res.json();
+    if (!res.ok || !r.ok) throw Error(r.error || "Laporan belum siap");
+    render(r);
+  } catch (e) { $("last").textContent = "Gagal memuat laporan: " + e.message; }
+}
+
+function showCandidates(a) {
+  $("candidates").innerHTML = a.map(c =>
+    "<tr>" + td("<b>" + safe(c.symbol) + "</b><div class='muted'>" + safe(c.name) + "</div>") + td(safe(c.chain)) + td(c.score + "/100") + td(c.change24h + "%") +
+    td(usd(c.liquidityUsd)) + td(safe(c.security.status), c.security.status === "RISK" ? "bad" : c.security.status === "SAFE" ? "good" : "unknown") + td(px(c.priceUsd)) + "</tr>"
+  ).join("") || empty(7, "Tidak ada kandidat.");
+}
+
+async function admin(action, confirmMsg) {
+  if (confirmMsg && !confirm(confirmMsg)) return;
+  if (!adminKey) { adminKey = prompt("Masukkan ADMIN_KEY") || ""; if (!adminKey) return; }
+  try {
+    const res = await fetch("/api/engine", { method: "POST", headers: { "content-type": "application/json", "x-admin-key": adminKey }, body: JSON.stringify({ action }) });
+    const d = await res.json();
+    if (res.status === 401) { adminKey = ""; try { sessionStorage.removeItem("hgh-admin"); } catch (e) {} }
+    if (!res.ok || !d.ok) throw Error(d.error || "Gagal");
+    try { sessionStorage.setItem("hgh-admin", adminKey); } catch (e) {}
+    await refresh();
+  } catch (e) { $("last").textContent = "Gagal: " + e.message; }
+}
+
+$("stop").onclick = () => admin("stop");
+$("start").onclick = () => admin("start");
+$("reset").onclick = () => admin("reset", "Reset wallet ke modal awal dan hapus semua riwayat?");
+$("scan").onclick = async () => {
+  $("last").textContent = "Scanning…";
+  try {
+    const r = await fetch("/api/scan", { cache: "no-store" }), d = await r.json();
+    if (!r.ok || !d.ok) throw Error(d.error || "Scan gagal");
+    showCandidates(d.candidates || []);
+    $("last").textContent = "Scan manual " + when(d.scannedAt) + " · " + (d.candidates || []).length + " kandidat (hanya tampilan, engine server berjalan sendiri).";
+  } catch (e) { $("last").textContent = "Scan gagal: " + e.message; }
+};
+
+refresh();
+setInterval(refresh, 10000);
+</script>
+</body>
+</html>
