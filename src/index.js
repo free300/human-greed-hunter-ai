@@ -3,10 +3,10 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:
 async function get(url){const r=await fetch(url,{headers:{accept:"application/json"},signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error("Upstream HTTP "+r.status);return r.json()}
 async function security(chain,address){
  try{
-  if(chain==="solana"){const d=await get("https://api.rugcheck.xyz/v1/tokens/"+encodeURIComponent(address)+"/report/summary");const risks=Array.isArray(d.risks)?d.risks:[];const bad=risks.some(x=>["danger","critical","high"].includes(String(x.level||x.severity||"").toLowerCase()));return {status:bad?"RISK":risks.length?"REVIEW":"UNKNOWN",source:"RugCheck",notes:risks.slice(0,3).map(x=>x.name||x.description||x.level)}}
+  if(chain==="solana"){const d=await get("https://api.rugcheck.xyz/v1/tokens/"+encodeURIComponent(address)+"/report/summary");const risks=Array.isArray(d.risks)?d.risks:[];const bad=risks.some(x=>["danger","critical","high"].includes(String(x.level||x.severity||"").toLowerCase()));return {status:bad?"RISK":Array.isArray(d.risks)?"SAFE":"UNKNOWN",source:"RugCheck",notes:risks.slice(0,3).map(x=>x.name||x.description||x.level)}}
   const id=({ethereum:"1",base:"8453",bsc:"56"})[chain];if(!id)return {status:"UNKNOWN",source:"none",notes:[]};
   const d=await get("https://api.gopluslabs.io/api/v1/token_security/"+id+"?contract_addresses="+encodeURIComponent(address));const t=d.result&&d.result[address.toLowerCase()];if(!t)return {status:"UNKNOWN",source:"GoPlus",notes:[]};
-  const flags=["is_honeypot","is_mintable","cannot_sell_all","owner_change_balance"];const bad=flags.filter(k=>t[k]==="1");return {status:bad.length?"RISK":"REVIEW",source:"GoPlus",notes:bad};
+  const flags=["is_honeypot","is_mintable","cannot_sell_all","owner_change_balance"];const bad=flags.filter(k=>t[k]==="1");return {status:bad.length?"RISK":"SAFE",source:"GoPlus",notes:bad};
  }catch(e){return {status:"UNKNOWN",source:chain==="solana"?"RugCheck":"GoPlus",notes:[e.message]}}
 }
 async function scan(){
