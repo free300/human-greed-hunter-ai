@@ -144,7 +144,7 @@ async function scan(limit = SCAN_LIMIT) {
     const enriched = { ...c, ...early };
     return { ...enriched, ...evaluateCandidate(enriched, market) };
   }).sort((a, b) => (b.earlyScore - a.earlyScore) || (b.agentScore - a.agentScore));
-  return { ok: true, scannedAt: new Date().toISOString(), market, solMarket: solContext, candidates };
+  return { ok: true, scannedAt: new Date().toISOString(), market, solMarket: solContext, marketDataScope: "DEXSCREENER_FEATURED_PROFILES_AND_BOOSTS", candidates };
 }
 
 // Harga terkini satu token (langsung per token, tidak tergantung daftar scan)
@@ -425,7 +425,7 @@ export default {
     const u = new URL(request.url);
 
     if (u.pathname === "/api/health") {
-      return json({ ok: true, service: "Human Greed Hunter AI", mode: "PAPER_ONLY", version: "0.4.0", serverEngine: true, strategy: "SOLANA_AGENTIC_PAPER", liveTrading: false });
+      return json({ ok: true, service: "Human Greed Hunter AI", mode: "PAPER_ONLY", version: "0.5.0", serverEngine: true, strategy: "SOLANA_AGENTIC_PAPER", liveTrading: false });
     }
     if (u.pathname === "/api/scan" && request.method === "GET") {
       try { return json(await scan()); } catch (e) { return json({ ok: false, error: e.message, candidates: [] }, 502); }
