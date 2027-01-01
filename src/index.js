@@ -194,11 +194,14 @@ async function evaluatePendingSignals(env, nowIso) {
   const due15 = new Date(t - 15 * 60000).toISOString();
   const due30 = new Date(t - 30 * 60000).toISOString();
   const due60 = new Date(t - 60 * 60000).toISOString();
-  const pending = await env.DB.prepare("SELECT * FROM signal_observations WHERE (return_5m IS NULL AND observed_at<=?) OR (return_15m IS NULL AND observed_at<=?) OR (return_30m IS NULL AND observed_at<=?) OR (return_60m IS NULL AND observed_at<=?) ORDER BY observed_at LIMIT 5").bind(due5, due15, due30, due60).all();
+  const pending = await env.DB.prepare("SELECT * FROM signal_observations WHERE (return_5m IS NULL AND observed_at<=?) OR (return_15m IS NULL AND observed_at<=?) OR (return_30m IS NULL AND observed_at<=?) OR (return_60m IS NULL AND observed_at<=?) ORDER BY COALESCE(updated_at,observed_at) LIMIT 5").bind(due5, due15, due30, due60).all();
   const updates = [];
   for (const row of pending.results || []) {
     const q = await quote("solana", row.address);
-    if (!q || !(Number(row.entry_price) > 0)) continue;
+    if (!q || !(Number(row.entry_price) > 0)) {
+      updates.push(env.DB.prepare("UPDATE signal_observations SET updated_at=? WHERE id=?").bind(nowIso, row.id));
+      continue;
+    }
     const ret = (q.price / Number(row.entry_price) - 1) * 100;
     const fields = []; const values = [];
     if (row.return_5m == null && Date.parse(row.observed_at) <= t - 5 * 60000) { fields.push("return_5m=?"); values.push(ret); }
