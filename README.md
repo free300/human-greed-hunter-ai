@@ -1,9 +1,9 @@
 # Human Greed Hunter AI
 
-Multi-chain meme-token scanner dengan engine **paper-trading-only** yang berjalan otonom di server (Cloudflare Worker + D1, cron tiap menit).
+Solana meme-token scanner dengan engine **paper-trading-only** yang berjalan otonom di server (Cloudflare Worker + D1, cron tiap menit).
 
 ## Fitur
-- Discovery DexScreener untuk Solana, Ethereum, Base dan BNB Chain.\n- **Agentic market reasoning**: enam agen spesialis (Market Regime, Momentum, Order Flow, Liquidity, Security/Risk, Consensus).\n- Market regime Solana: `RISK_ON`, `NEUTRAL`, `RISK_OFF`, berdasarkan breadth, perubahan harga dan buy pressure.\n- Skor konsensus transparan dengan risk veto; entry paper hanya jika konsensus ≥76, keamanan `SAFE`, likuiditas dan aktivitas memenuhi ambang, serta rezim bukan `RISK_OFF`.\n- Data multi-timeframe 5m/1h/6h/24h, deteksi pump-chasing dan anomali volume/likuiditas.
+- Discovery DexScreener khusus Solana (chain lain tidak dapat membuka posisi).\n- **Agentic market reasoning**: enam agen spesialis (Market Regime, Momentum, Order Flow, Liquidity, Security/Risk, Consensus).\n- Market regime Solana: `RISK_ON`, `NEUTRAL`, `RISK_OFF`, berdasarkan breadth, perubahan harga dan buy pressure.\n- Skor konsensus transparan dengan risk veto; entry paper hanya jika konsensus ≥76, minimal 5 sampel pasar, rezim `RISK_ON`, keamanan `SAFE`, likuiditas ≥$20.000, volume 24 jam ≥$30.000, dan transaksi ≥50.\n- Data multi-timeframe 5m/1h/6h/24h, deteksi pump-chasing dan anomali volume/likuiditas.
 - Cek keamanan via RugCheck dan GoPlus. Hasil UNKNOWN atau RISK diblokir dari entry.
 - Wallet simulasi $50, $5 per posisi, maksimal 3 posisi terbuka.
 - Stop loss 12%, take profit 25%, batas rugi harian $5 (circuit breaker).
