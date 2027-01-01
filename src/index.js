@@ -180,6 +180,44 @@ async function state(env) {
   };
 }
 
+async function recordEarlySignals(env, candidates, nowIso) {
+  const rows = candidates.filter(c => c.earlyEligible === true && Number(c.earlyScore || 0) >= 68).slice(0, 8);
+  if (!rows.length) return 0;
+  const stmts = rows.map(c => env.DB.prepare("INSERT OR IGNORE INTO signal_observations(token_key,address,symbol,observed_at,entry_price,early_score,agent_score) VALUES(?,?,?,?,?,?,?)").bind(c.chain + ":" + c.address, c.address, c.symbol, nowIso, c.priceUsd, c.earlyScore, c.agentScore || 0));
+  await env.DB.batch(stmts);
+  return rows.length;
+}
+
+async function evaluatePendingSignals(env, nowIso) {
+  const t = Date.parse(nowIso);
+  const due5 = new Date(t - 5 * 60000).toISOString();
+  const due15 = new Date(t - 15 * 60000).toISOString();
+  const due30 = new Date(t - 30 * 60000).toISOString();
+  const due60 = new Date(t - 60 * 60000).toISOString();
+  const pending = await env.DB.prepare("SELECT * FROM signal_observations WHERE (return_5m IS NULL AND observed_at<=?) OR (return_15m IS NULL AND observed_at<=?) OR (return_30m IS NULL AND observed_at<=?) OR (return_60m IS NULL AND observed_at<=?) ORDER BY observed_at LIMIT 5").bind(due5, due15, due30, due60).all();
+  const updates = [];
+  for (const row of pending.results || []) {
+    const q = await quote("solana", row.address);
+    if (!q || !(Number(row.entry_price) > 0)) continue;
+    const ret = (q.price / Number(row.entry_price) - 1) * 100;
+    const fields = []; const values = [];
+    if (row.return_5m == null && Date.parse(row.observed_at) <= t - 5 * 60000) { fields.push("return_5m=?"); values.push(ret); }
+    if (row.return_15m == null && Date.parse(row.observed_at) <= t - 15 * 60000) { fields.push("return_15m=?"); values.push(ret); }
+    if (row.return_30m == null && Date.parse(row.observed_at) <= t - 30 * 60000) { fields.push("return_30m=?"); values.push(ret); }
+    if (row.return_60m == null && Date.parse(row.observed_at) <= t - 60 * 60000) { fields.push("return_60m=?"); values.push(ret); }
+    if (fields.length) { fields.push("updated_at=?"); values.push(nowIso, row.id); updates.push(env.DB.prepare("UPDATE signal_observations SET " + fields.join(",") + " WHERE id=?").bind(...values)); }
+  }
+  if (updates.length) await env.DB.batch(updates);
+  return updates.length;
+}
+
+async function signalReport(env) {
+  const [summary, recent] = await env.DB.batch([
+    env.DB.prepare("SELECT COUNT(*) AS observations, SUM(CASE WHEN return_5m IS NOT NULL THEN 1 ELSE 0 END) AS n5, AVG(return_5m) AS avg5, AVG(CASE WHEN return_5m>0 THEN 1.0 ELSE 0.0 END) AS win5, SUM(CASE WHEN return_15m IS NOT NULL THEN 1 ELSE 0 END) AS n15, AVG(return_15m) AS avg15, AVG(CASE WHEN return_15m>0 THEN 1.0 ELSE 0.0 END) AS win15, SUM(CASE WHEN return_30m IS NOT NULL THEN 1 ELSE 0 END) AS n30, AVG(return_30m) AS avg30, AVG(CASE WHEN return_30m>0 THEN 1.0 ELSE 0.0 END) AS win30, SUM(CASE WHEN return_60m IS NOT NULL THEN 1 ELSE 0 END) AS n60, AVG(return_60m) AS avg60, AVG(CASE WHEN return_60m>0 THEN 1.0 ELSE 0.0 END) AS win60 FROM signal_observations"),
+    env.DB.prepare("SELECT symbol,address,observed_at,entry_price,early_score,agent_score,return_5m,return_15m,return_30m,return_60m FROM signal_observations ORDER BY observed_at DESC LIMIT 30")
+  ]);
+  return { ok: true, mode: "PAPER_ONLY", methodology: "Forward returns from first qualifying early-accumulation observation; no future data used for scoring.", summary: summary.results[0], recent: recent.results || [] };
+}
 // Satu cycle: tutup posisi (stop loss / take profit), lalu cari entry baru. Semua dicatat di paper_orders.
 async function processCycle(env) {
   await ensureState(env);
@@ -242,10 +280,12 @@ async function processCycle(env) {
       }
     });
 
-    // 2) Cari entry baru hanya jika masih ada slot, saldo cukup, dan batas rugi harian belum tercapai
+    // 2) Scan tetap berjalan meski slot posisi penuh agar sinyal dapat dievaluasi.
     const canEnter = () => open.length < MAX_POS && balance >= STAKE && dailyLoss < DAILY_LOSS_LIMIT;
+    const result = await scan();
+    await recordEarlySignals(env, result.candidates, nowIso);
+    await evaluatePendingSignals(env, nowIso);
     if (canEnter()) {
-      const result = await scan();
       const eligible = result.candidates.filter(c =>
         shouldAllowEntry(c, result.market) &&
         !open.some(p => p.chain === c.chain && p.address === c.address)
@@ -394,6 +434,10 @@ export default {
           candidates: result.candidates.slice(0, 20),
           agents: ["Market Regime", "Momentum", "Order Flow", "Liquidity", "Security & Risk", "Consensus"] });
       } catch (e) { return json({ ok: false, error: e.message, market: { regime: "UNKNOWN" }, candidates: [] }, 502); }
+    }
+    if (u.pathname === "/api/signals" && request.method === "GET") {
+      try { return json(await signalReport(env)); }
+      catch (e) { return json({ ok: false, error: "Signal database not ready: " + e.message }, 503); }
     }
     if (u.pathname === "/api/report" && request.method === "GET") {
       try { return json(await buildReport(env)); } catch (e) { return json({ ok: false, error: "Database not ready: " + e.message }, 503); }
