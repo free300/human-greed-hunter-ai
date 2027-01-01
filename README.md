@@ -3,7 +3,7 @@
 Multi-chain meme-token scanner dengan engine **paper-trading-only** yang berjalan otonom di server (Cloudflare Worker + D1, cron tiap menit).
 
 ## Fitur
-- Discovery DexScreener untuk Solana, Ethereum, Base dan BNB Chain.
+- Discovery DexScreener untuk Solana, Ethereum, Base dan BNB Chain.\n- **Agentic market reasoning**: enam agen spesialis (Market Regime, Momentum, Order Flow, Liquidity, Security/Risk, Consensus).\n- Market regime Solana: `RISK_ON`, `NEUTRAL`, `RISK_OFF`, berdasarkan breadth, perubahan harga dan buy pressure.\n- Skor konsensus transparan dengan risk veto; entry paper hanya jika konsensus ≥76, keamanan `SAFE`, likuiditas dan aktivitas memenuhi ambang, serta rezim bukan `RISK_OFF`.\n- Data multi-timeframe 5m/1h/6h/24h, deteksi pump-chasing dan anomali volume/likuiditas.
 - Cek keamanan via RugCheck dan GoPlus. Hasil UNKNOWN atau RISK diblokir dari entry.
 - Wallet simulasi $50, $5 per posisi, maksimal 3 posisi terbuka.
 - Stop loss 12%, take profit 25%, batas rugi harian $5 (circuit breaker).
@@ -31,7 +31,7 @@ Database ID bukan password. Jangan pernah membagikan API token Cloudflare, priva
 - Jumlah token yang dicek per scan dibatasi (`SCAN_LIMIT`) supaya muat di batas subrequest paket gratis Cloudflare.
 
 ## Batasan penting
-Proyek ini tidak mengirim transaksi blockchain, tidak terhubung ke wallet, dan tidak memperdagangkan dana asli. Skor adalah heuristik deterministik, bukan model AI terlatih dan bukan prediksi pump. Hasil bersih dari pihak ketiga bukan jaminan token aman. Cron berjalan paling cepat tiap menit. Hasil paper trading **tidak menjamin** hasil dengan uang asli: likuiditas, slippage, biaya jaringan, dan latensi nyata bisa jauh lebih buruk. Evaluasi riwayat minimal beberapa minggu sebelum mempertimbangkan versi riil.
+Proyek ini tidak mengirim transaksi blockchain, tidak terhubung ke wallet, dan tidak memperdagangkan dana asli. Agentic layer saat ini adalah sistem multi-agen deterministik yang dapat diaudit, bukan LLM terlatih dan bukan prediksi pump. Hasil bersih dari pihak ketiga bukan jaminan token aman. Cron berjalan paling cepat tiap menit. Hasil paper trading **tidak menjamin** hasil dengan uang asli: likuiditas, slippage, biaya jaringan, dan latensi nyata bisa jauh lebih buruk. Evaluasi riwayat minimal beberapa minggu sebelum mempertimbangkan versi riil.
 
 ## Jalankan lokal
 Butuh Node.js 20+.
@@ -41,7 +41,7 @@ Butuh Node.js 20+.
 
 ## API
 - `GET /api/health`
-- `GET /api/scan` — scan manual (hanya tampilan)
+- `GET /api/scan` — scan manual (hanya tampilan), mengembalikan market regime dan skor agen\n- `GET /api/agents` — ringkasan keputusan multi-agent, market regime, dan 20 kandidat teratas
 - `GET /api/report` — laporan lengkap: ringkasan, posisi, per hari, per alasan keluar, log transaksi, riwayat trade
 - `GET /api/engine` — status engine
 - `POST /api/engine` dengan header `x-admin-key` dan body `{"action":"start"}`, `{"action":"stop"}`, atau `{"action":"reset"}`
