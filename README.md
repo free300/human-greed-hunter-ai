@@ -10,6 +10,7 @@ Solana meme-token scanner dengan engine **paper-trading-only** yang berjalan oto
 - **Engine menyala otomatis** setelah deploy. Tidak perlu menekan START, dan dashboard tidak perlu dibuka.
 - Setiap posisi dicek harganya **langsung per token** setiap cycle, jadi stop loss/take profit tetap jalan walau token sudah tidak masuk daftar scan.
 - Kunci (lock) di D1 mencegah dua cycle berjalan bersamaan.
+- **Forward signal evaluation**: sinyal early-accumulation pertama dicatat, lalu return pasar diukur 5/15/30/60 menit kemudian; statistik tersedia di `GET /api/signals` dan dashboard. Ini menguji kualitas sinyal terpisah dari P/L paper trade.
 - **Log transaksi** setiap BUY dan SELL (tabel `paper_orders`) dan **laporan untung-rugi** lengkap di dashboard dan `GET /api/report`.
 - Simulasi biaya **1% per transaksi** (fee + slippage), diatur lewat `SIM_COST_PCT` di `src/index.js` (0 = nonaktif).
 
@@ -17,7 +18,7 @@ Solana meme-token scanner dengan engine **paper-trading-only** yang berjalan oto
 1. Database D1 bernama `human-greed-hunter-db` dan `database_id` di `wrangler.toml` sudah terpasang.
 2. Deploy command pada build settings:
    `npx wrangler d1 migrations apply human-greed-hunter-db --remote && npx wrangler deploy`
-   Migrasi `0001` dan `0002` dijalankan otomatis (0002 menambah log transaksi, lock, dan menyalakan engine).
+   Migrasi `0001`–`0003` dijalankan otomatis (0002 menambah log transaksi/lock; 0003 menyimpan sinyal dan return forward).
 3. Pasang kunci admin: **Worker > Settings > Variables and Secrets > Add** → tipe **Secret**, nama `ADMIN_KEY`, isi dengan kata sandi panjang buatanmu.
    - Tanpa `ADMIN_KEY`, engine **tetap jalan otomatis**, tetapi tombol STOP / LANJUTKAN / RESET ditolak (aman secara default).
 
@@ -44,5 +45,6 @@ Butuh Node.js 20+.
 - `GET /api/scan` — scan manual (hanya tampilan), mengembalikan market regime dan skor agen
 - `GET /api/agents` — ringkasan keputusan multi-agent, market regime, dan 20 kandidat teratas
 - `GET /api/report` — laporan lengkap: ringkasan, posisi, per hari, per alasan keluar, log transaksi, riwayat trade
+- `GET /api/signals` — statistik return sinyal awal pada horizon 5/15/30/60 menit
 - `GET /api/engine` — status engine
 - `POST /api/engine` dengan header `x-admin-key` dan body `{"action":"start"}`, `{"action":"stop"}`, atau `{"action":"reset"}`
