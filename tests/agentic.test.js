@@ -46,7 +46,7 @@ test("paper entry requires Solana, RISK_ON and at least five market samples", ()
   const candidate = {
     chain: "solana", decision: "WATCH_ENTRY", agentScore: 90,
     security: { status: "SAFE" }, liquidityUsd: 50000,
-    volume24hUsd: 100000, txns24h: 800, priceUsd: 0.001
+    volume24hUsd: 100000, txns24h: 800, earlyScore: 82, earlyEligible: true, priceUsd: 0.001
   };
   assert.equal(shouldAllowEntry(candidate, { regime: "RISK_ON", sampleSize: 4, solBenchmarkOk: true }), false);
   assert.equal(shouldAllowEntry(candidate, { regime: "NEUTRAL", sampleSize: 8, solBenchmarkOk: true }), false);
@@ -61,7 +61,7 @@ test("missing SOL benchmark keeps market out of RISK_ON", () => {
   assert.equal(shouldAllowEntry({
     chain: "solana", decision: "WATCH_ENTRY", agentScore: 99,
     security: { status: "SAFE" }, liquidityUsd: 50000,
-    volume24hUsd: 100000, txns24h: 800, priceUsd: 0.01
+    volume24hUsd: 100000, txns24h: 800, earlyScore: 82, earlyEligible: true, priceUsd: 0.01
   }, { regime: "RISK_ON", sampleSize: 9, solBenchmarkOk: false }), false);
 });
 
