@@ -1,5 +1,5 @@
 // Human Greed Hunter AI — PAPER TRADING ONLY (tidak ada transaksi blockchain sungguhan)
-import { assessMarket, evaluateCandidate } from "./agentic.js";
+import { assessMarket, evaluateCandidate, shouldAllowEntry } from "./agentic.js";
 
 const START_BALANCE = 50;
 const STAKE = 5;
@@ -218,8 +218,7 @@ async function processCycle(env) {
     if (canEnter()) {
       const result = await scan();
       const eligible = result.candidates.filter(c =>
-        c.chain === "solana" && result.market.sampleSize >= 5 && result.market.regime === "RISK_ON" && c.agentScore >= 76 && c.decision === "WATCH_ENTRY" && c.security?.status === "SAFE" && c.liquidityUsd >= 20000 &&
-        c.volume24hUsd >= 30000 && c.txns24h >= 50 && c.priceUsd > 0 &&
+        shouldAllowEntry(c, result.market) &&
         !open.some(p => p.chain === c.chain && p.address === c.address)
       );
       let seen = new Set();
