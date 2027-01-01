@@ -73,6 +73,12 @@ h2{font-size:15px;margin:0 0 8px}
 </section>
 
 <section class="card">
+  <h2>Uji kualitas sinyal awal · return forward</h2>
+  <div class="kv" id="signalStats"><div>Observasi<b>Menunggu data</b></div></div>
+  <p class="muted">Return dihitung dari harga saat sinyal pertama muncul, lalu diperiksa 5/15/30/60 menit setelahnya. Ini bukan backtest historis dan belum mengurangi biaya/slippage eksekusi.</p>
+</section>
+
+<section class="card">
   <h2>Ringkasan laporan</h2>
   <div class="kv" id="summary"></div>
 </section>
@@ -172,7 +178,25 @@ function render(r) {
   $("last").textContent = msg;
 }
 
+async function refreshSignals() {
+  try {
+    const res = await fetch("/api/signals", { cache: "no-store" });
+    const d = await res.json();
+    if (!res.ok || !d.ok) throw Error(d.error || "Signal report belum siap");
+    const s = d.summary || {};
+    const horizons = [
+      ["5 menit", s.n5, s.avg5, s.win5], ["15 menit", s.n15, s.avg15, s.win15],
+      ["30 menit", s.n30, s.avg30, s.win30], ["60 menit", s.n60, s.avg60, s.win60]
+    ];
+    $("signalStats").innerHTML = '<div>Observasi<b>' + safe(s.observations || 0) + '</b></div>' +
+      horizons.map(x => '<div>' + x[0] + '<b>' + safe(x[1] || 0) + ' · ' +
+        (x[2] == null ? '-' : (Number(x[2]) >= 0 ? '+' : '') + Number(x[2]).toFixed(2) + '%') +
+        ' · ' + (x[3] == null ? '-' : (Number(x[3]) * 100).toFixed(0) + '% positif') + '</b></div>').join("");
+  } catch (e) { $("signalStats").textContent = "Signal report: " + e.message; }
+}
+
 async function refresh() {
+  refreshSignals();
   try {
     const res = await fetch("/api/report", { cache: "no-store" });
     const r = await res.json();
