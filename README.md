@@ -44,7 +44,9 @@ Database ID bukan password. Jangan pernah membagikan API token Cloudflare, priva
 ## Autonomous risk planner
 - `src/risk-engine.js` menghitung ukuran posisi dengan batas risiko ekuitas, batas ukuran posisi, dan partisipasi likuiditas.
 - Mesin exit menyediakan stop-loss, take-profit bertahap, trailing stop, time stop, dan veto jika status keamanan berubah.
-- Planner masih berupa modul keputusan murni dan belum mengendalikan posisi paper yang berjalan, belum menandatangani transaksi, dan belum mengirim swap. Integrasi eksekusi harus melalui paper adapter terlebih dahulu.\n\n## Kebijakan biaya swap Jupiter (pra-integrasi)
+- Planner masih berupa modul keputusan murni dan belum mengendalikan posisi paper yang berjalan, belum menandatangani transaksi, dan belum mengirim swap. Integrasi eksekusi harus melalui paper adapter terlebih dahulu.
+
+## Kebijakan biaya swap Jupiter (pra-integrasi)
 - `src/swap-fee-policy.js` membentuk konfigurasi fee prioritas otomatis dengan batas maksimum lamports, batas slippage, simulasi compute-unit, dan pemeriksaan cadangan SOL sebelum transaksi.\n- Kebijakan hanya menghasilkan konfigurasi dan keputusan pra-pemeriksaan; belum memanggil Jupiter, wallet, signer, atau RPC untuk mengirim transaksi.\n- Jika cadangan SOL tidak cukup, swap diblokir. Untuk kegagalan yang hasilnya ambigu, status signature wajib diperiksa sebelum membuat transaksi baru. Retry harus memakai quote dan transaksi baru, bukan mengirim ulang transaksi bertanda tangan yang sama.\n- Fee jaringan bukan satu-satunya biaya: fee DEX/route, biaya akun token baru (rent), dan slippage harus diperiksa dari quote dan simulasi. Tidak ada jaminan transaksi selalu berhasil.
 
 ## Batasan penting
