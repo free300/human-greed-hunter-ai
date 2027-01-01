@@ -19,8 +19,8 @@ Solana meme-token scanner dengan engine **paper-trading-only** yang berjalan oto
 2. Deploy command pada build settings:
    `npx wrangler d1 migrations apply human-greed-hunter-db --remote && npx wrangler deploy`
    Migrasi `0001`–`0003` dijalankan otomatis (0002 menambah log transaksi/lock; 0003 menyimpan sinyal dan return forward).
-3. Pasang kunci admin: **Worker > Settings > Variables and Secrets > Add** → tipe **Secret**, nama `ADMIN_KEY`, isi dengan kata sandi panjang buatanmu.
-   - Tanpa `ADMIN_KEY`, engine **tetap jalan otomatis**, tetapi tombol STOP / LANJUTKAN / RESET ditolak (aman secara default).
+3. Untuk deploy dari GitHub Actions, tambahkan repository secrets `CLOUDFLARE_API_TOKEN` (izin Account: Workers Scripts Edit + D1 Edit) dan `CLOUDFLARE_ACCOUNT_ID`. Buka **Actions → Deploy Cloudflare Worker → Run workflow**. Workflow menjalankan migrasi D1 0001–0003 lebih dulu, lalu deploy Worker.\n4. Pasang kunci admin: **Worker > Settings > Variables and Secrets > Add** → tipe **Secret**, nama `ADMIN_KEY`, isi dengan kata sandi panjang buatanmu.
+   - Tanpa `ADMIN_KEY`, engine **tetap jalan otomatis**, tetapi tombol STOP / LANJUTKAN / RESET ditolak (aman secara default). Jangan masukkan token Cloudflare ke chat atau source code.
 
 Database ID bukan password. Jangan pernah membagikan API token Cloudflare, private key wallet, atau seed phrase.
 
