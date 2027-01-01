@@ -58,7 +58,7 @@ async function scan(limit = SCAN_LIMIT) {
   ];
   const batches = await Promise.allSettled(urls.map(u => get(u)));
   const found = new Map();
-  const allowed = new Set(["solana", "ethereum", "base", "bsc"]);
+  const allowed = new Set(["solana"]);
   for (const b of batches) {
     if (b.status === "fulfilled" && Array.isArray(b.value)) {
       for (const x of b.value) {
@@ -218,7 +218,7 @@ async function processCycle(env) {
     if (canEnter()) {
       const result = await scan();
       const eligible = result.candidates.filter(c =>
-        c.agentScore >= 76 && c.decision === "WATCH_ENTRY" && c.security?.status === "SAFE" && c.liquidityUsd >= 20000 &&
+        c.chain === "solana" && result.market.sampleSize >= 5 && result.market.regime === "RISK_ON" && c.agentScore >= 76 && c.decision === "WATCH_ENTRY" && c.security?.status === "SAFE" && c.liquidityUsd >= 20000 &&
         c.volume24hUsd >= 30000 && c.txns24h >= 50 && c.priceUsd > 0 &&
         !open.some(p => p.chain === c.chain && p.address === c.address)
       );
