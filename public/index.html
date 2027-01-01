@@ -184,7 +184,7 @@ async function refresh() {
 function showCandidates(a) {
   $("candidates").innerHTML = a.map(c =>
     "<tr>" + td("<b>" + safe(c.symbol) + "</b><div class='muted'>" + safe(c.name) + "</div>") + td(safe(c.chain)) +
-    td((c.earlyScore ?? 0) + "/100") + td(c.agentScore + "/100") + td(safe(c.earlySignal || c.decision), c.decision === "AVOID" ? "bad" : c.decision === "WATCH_ENTRY" ? "good" : "unknown") +
+    td((c.earlyScore ?? 0) + "/100") + td(c.agentScore + "/100") + td(safe(c.decision) + "<div class='muted'>" + safe(c.earlySignal || "WATCH") + "</div>", c.decision === "AVOID" ? "bad" : c.decision === "WATCH_ENTRY" ? "good" : "unknown") +
     td([c.agents?.momentum, c.agents?.orderFlow, c.agents?.liquidity, c.agents?.security].map(x => x == null ? "-" : x).join(" / ")) +
     td(c.change24h + "%") + td(usd(c.liquidityUsd)) + td(px(c.priceUsd)) + "</tr>"
   ).join("") || empty(9, "Tidak ada kandidat.");
