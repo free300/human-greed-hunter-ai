@@ -47,7 +47,7 @@ Database ID bukan password. Jangan pernah membagikan API token Cloudflare, priva
 - Planner masih berupa modul keputusan murni dan belum mengendalikan posisi paper yang berjalan, belum menandatangani transaksi, dan belum mengirim swap. Integrasi eksekusi harus melalui paper adapter terlebih dahulu.
 
 ## Kebijakan biaya swap Jupiter (pra-integrasi)
-- `src/swap-fee-policy.js` membentuk konfigurasi fee prioritas otomatis dengan batas maksimum lamports, batas slippage, simulasi compute-unit, dan pemeriksaan cadangan SOL sebelum transaksi.
+- `src/swap-fee-policy.js` membentuk konfigurasi fee prioritas adaptif: mode sniper/kondisi padat memilih `veryHigh`, kondisi normal `high`, dan jaringan sepi `medium`. Jupiter memakai estimasi pasar lokal akun yang ditulis transaksi; batas awal fee prioritas 5.000.000 lamports (0,005 SOL), dapat diturunkan sesuai batas risiko wallet. Simulasi compute-unit dan pemeriksaan cadangan SOL wajib dilakukan sebelum transaksi.
 - Kebijakan hanya menghasilkan konfigurasi dan keputusan pra-pemeriksaan; belum memanggil Jupiter, wallet, signer, atau RPC untuk mengirim transaksi.
 - Jika cadangan SOL tidak cukup, swap diblokir. Untuk kegagalan yang hasilnya ambigu, status signature wajib diperiksa sebelum membuat transaksi baru. Retry harus memakai quote dan transaksi baru, bukan mengirim ulang transaksi bertanda tangan yang sama.
 - Fee jaringan bukan satu-satunya biaya: fee DEX/route, biaya akun token baru (rent), dan slippage harus diperiksa dari quote dan simulasi. Tidak ada jaminan transaksi selalu berhasil.
