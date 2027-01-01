@@ -4,7 +4,7 @@ import { assessMarket, evaluateCandidate, shouldAllowEntry } from "../src/agenti
 
 const bullish = (symbol) => ({
   chain: "solana", symbol, change5m: 5, change1h: 15, change6h: 22, change24h: 35,
-  buyRatio: 0.72, liquidityUsd: 50000, volume24hUsd: 100000, txns24h: 800,
+  buyRatio: 0.72, liquidityUsd: 50000, volume24hUsd: 100000, txns24h: 800,\n  earlyScore: 82, earlyEligible: true,
   pairAgeHours: 12, security: { status: "SAFE" }
 });
 
@@ -63,4 +63,26 @@ test("missing SOL benchmark keeps market out of RISK_ON", () => {
     security: { status: "SAFE" }, liquidityUsd: 50000,
     volume24hUsd: 100000, txns24h: 800, priceUsd: 0.01
   }, { regime: "RISK_ON", sampleSize: 9, solBenchmarkOk: false }), false);
+});
+
+test("early accumulation score rejects missing recent-flow evidence", async () => {
+  const { scoreEarlyAccumulation } = await import("../src/early-accumulation.js");
+  const weak = scoreEarlyAccumulation({
+    security: { status: "SAFE" }, liquidityUsd: 50000, pairAgeHours: 5,
+    change5m: 1, change1h: 3, buys5m: 1, sells5m: 4, buys1h: 4, sells1h: 12,
+    volume5mUsd: 500, volume1hUsd: 9000
+  });
+  assert.equal(weak.earlyEligible, false);
+  assert.ok(weak.earlyFlags.includes("WEAK_5M_BUY_PRESSURE"));
+});
+
+test("early accumulation score flags price expansion instead of chasing it", async () => {
+  const { scoreEarlyAccumulation } = await import("../src/early-accumulation.js");
+  const expanded = scoreEarlyAccumulation({
+    security: { status: "SAFE" }, liquidityUsd: 50000, pairAgeHours: 5,
+    change5m: 12, change1h: 25, buys5m: 35, sells5m: 10, buys1h: 150, sells1h: 40,
+    volume5mUsd: 12000, volume1hUsd: 40000
+  });
+  assert.equal(expanded.earlyEligible, false);
+  assert.ok(expanded.earlyFlags.includes("PRICE_ALREADY_EXPANDED"));
 });
