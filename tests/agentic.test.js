@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assessMarket, evaluateCandidate } from "../src/agentic.js";
+import { assessMarket, evaluateCandidate, shouldAllowEntry } from "../src/agentic.js";
 
 const bullish = (symbol) => ({
   chain: "solana", symbol, change5m: 5, change1h: 15, change6h: 22, change24h: 35,
@@ -40,4 +40,16 @@ test("strong safe candidate can reach WATCH_ENTRY in RISK_ON", () => {
   assert.equal(decision.blocked, false);
   assert.equal(decision.decision, "WATCH_ENTRY");
   assert.ok(decision.agentScore >= 76);
+});
+
+test("paper entry requires Solana, RISK_ON and at least five market samples", () => {
+  const candidate = {
+    chain: "solana", decision: "WATCH_ENTRY", agentScore: 90,
+    security: { status: "SAFE" }, liquidityUsd: 50000,
+    volume24hUsd: 100000, txns24h: 800, priceUsd: 0.001
+  };
+  assert.equal(shouldAllowEntry(candidate, { regime: "RISK_ON", sampleSize: 4 }), false);
+  assert.equal(shouldAllowEntry(candidate, { regime: "NEUTRAL", sampleSize: 8 }), false);
+  assert.equal(shouldAllowEntry(candidate, { regime: "RISK_ON", sampleSize: 8 }), true);
+  assert.equal(shouldAllowEntry({ ...candidate, chain: "base" }, { regime: "RISK_ON", sampleSize: 8 }), false);
 });
