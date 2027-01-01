@@ -219,6 +219,8 @@ $("scan").onclick = async () => {
       ["Breadth", safe(m.breadth ?? 0) + "/100"],
       ["Buy pressure", safe(m.buyPressure ?? 0)],
       ["Avg change 1h", safe(m.avgChange1h ?? 0) + "%"],
+      ["SOL 1h / 6h", safe(m.solChange1h ?? "-") + "% / " + safe(m.solChange6h ?? "-") + "%"],
+      ["SOL benchmark", m.solBenchmarkOk ? "CONFIRMED" : "UNAVAILABLE"],
       ["Sample", safe(m.sampleSize ?? 0) + " token"]
     ].map(x => "<div>" + x[0] + "<b>" + x[1] + "</b></div>").join("");
     $("last").textContent = "Scan manual " + when(d.scannedAt) + " · " + (d.candidates || []).length + " kandidat · " + (m.reason || "Market context unavailable");
