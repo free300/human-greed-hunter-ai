@@ -1,6 +1,7 @@
 // Human Greed Hunter AI — PAPER TRADING ONLY (tidak ada transaksi blockchain sungguhan)
 import { assessMarket, evaluateCandidate, shouldAllowEntry } from "./agentic.js";
 import { scoreEarlyAccumulation } from "./early-accumulation.js";
+import { buildOnchainIntelligence } from "./onchain-intelligence.js";
 
 const START_BALANCE = 50;
 const STAKE = 5;
@@ -490,6 +491,10 @@ export default {
 
     if (u.pathname === "/api/onchain/helius" && request.method === "POST") {
       return ingestHelius(request, env);
+    }
+    if (u.pathname === "/api/onchain/intelligence" && request.method === "GET") {
+      try { return json(await buildOnchainIntelligence(env)); }
+      catch (e) { return json({ ok: false, error: "On-chain intelligence unavailable: " + String(e.message || e).slice(0, 160) }, 503); }
     }
     if (u.pathname === "/api/onchain/status" && request.method === "GET") {
       return json(await onchainStatus(env));
