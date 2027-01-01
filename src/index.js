@@ -1,4 +1,5 @@
 // Human Greed Hunter AI — PAPER TRADING ONLY (tidak ada transaksi blockchain sungguhan)
+import { assessMarket, evaluateCandidate } from "./agentic.js";
 
 const START_BALANCE = 50;
 const STAKE = 5;
@@ -97,6 +98,12 @@ async function scan(limit = SCAN_LIMIT) {
         volume24hUsd: Math.round(vol),
         txns24h: tx,
         change24h: Number(change.toFixed(2)),
+        change5m: Number(p.priceChange?.m5 || 0),
+        change1h: Number(p.priceChange?.h1 || 0),
+        change6h: Number(p.priceChange?.h6 || 0),
+        buyRatio: (Number(p.txns?.h24?.buys || 0) + 1) / (Number(p.txns?.h24?.buys || 0) + Number(p.txns?.h24?.sells || 0) + 2),
+        pairAgeHours: p.pairCreatedAt ? Math.max(0, (Date.now() - Number(p.pairCreatedAt)) / 3600000) : 0,
+        fdvUsd: Number(p.fdv || 0),
         score,
         security: sec
       };
@@ -104,8 +111,11 @@ async function scan(limit = SCAN_LIMIT) {
       return null;
     }
   }));
-  const candidates = results.filter(Boolean).sort((a, b) => b.score - a.score);
-  return { ok: true, scannedAt: new Date().toISOString(), candidates };
+  const rawCandidates = results.filter(Boolean).sort((a, b) => b.score - a.score);
+  const market = assessMarket(rawCandidates);
+  const candidates = rawCandidates.map(c => ({ ...c, ...evaluateCandidate(c, market) }))
+    .sort((a, b) => b.agentScore - a.agentScore);
+  return { ok: true, scannedAt: new Date().toISOString(), market, candidates };
 }
 
 // Harga terkini satu token (langsung per token, tidak tergantung daftar scan)
@@ -208,7 +218,7 @@ async function processCycle(env) {
     if (canEnter()) {
       const result = await scan();
       const eligible = result.candidates.filter(c =>
-        c.score >= MIN_SCORE && c.security?.status === "SAFE" && c.liquidityUsd >= 20000 &&
+        c.agentScore >= 76 && c.decision === "WATCH_ENTRY" && c.security?.status === "SAFE" && c.liquidityUsd >= 20000 &&
         c.volume24hUsd >= 30000 && c.txns24h >= 50 && c.priceUsd > 0 &&
         !open.some(p => p.chain === c.chain && p.address === c.address)
       );
@@ -348,6 +358,14 @@ export default {
     }
     if (u.pathname === "/api/scan" && request.method === "GET") {
       try { return json(await scan()); } catch (e) { return json({ ok: false, error: e.message, candidates: [] }, 502); }
+    }
+    if (u.pathname === "/api/agents" && request.method === "GET") {
+      try {
+        const result = await scan();
+        return json({ ok: true, mode: "PAPER_ONLY", engine: "MULTI_AGENT", market: result.market,
+          candidates: result.candidates.slice(0, 20),
+          agents: ["Market Regime", "Momentum", "Order Flow", "Liquidity", "Security & Risk", "Consensus"] });
+      } catch (e) { return json({ ok: false, error: e.message, market: { regime: "UNKNOWN" }, candidates: [] }, 502); }
     }
     if (u.pathname === "/api/report" && request.method === "GET") {
       try { return json(await buildReport(env)); } catch (e) { return json({ ok: false, error: "Database not ready: " + e.message }, 503); }
