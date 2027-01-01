@@ -47,3 +47,26 @@ test("ambiguous network failure requires signature status check first", () => {
     action: "CHECK_SIGNATURE_THEN_REQUOTE", reason: "AMBIGUOUS_OR_TRANSIENT_RPC_FAILURE", retry: true
   });
 });
+
+test("sniper urgency and heavy congestion select the very-high local fee percentile", () => {
+  const result = buildJupiterSwapPolicy({
+    availableSolLamports: 10_000_000,
+    requiredSolLamports: 1_000_000,
+    urgency: "sniper",
+    networkCongestion: "extreme"
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.feeStrategy, "AGGRESSIVE_ADAPTIVE");
+  assert.equal(result.jupiterRequest.prioritizationFeeLamports.priorityLevelWithMaxLamports.priorityLevel, "veryHigh");
+  assert.equal(result.jupiterRequest.prioritizationFeeLamports.priorityLevelWithMaxLamports.maxLamports, 5_000_000);
+});
+
+test("low congestion can use a lower percentile while keeping a hard fee cap", () => {
+  const result = buildJupiterSwapPolicy({
+    availableSolLamports: 2_000_000,
+    requiredSolLamports: 500_000,
+    networkCongestion: "low"
+  });
+  assert.equal(result.jupiterRequest.prioritizationFeeLamports.priorityLevelWithMaxLamports.priorityLevel, "medium");
+  assert.equal(result.jupiterRequest.prioritizationFeeLamports.priorityLevelWithMaxLamports.maxLamports, 5_000_000);
+});
