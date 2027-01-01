@@ -1,5 +1,6 @@
 // Human Greed Hunter AI — PAPER TRADING ONLY (tidak ada transaksi blockchain sungguhan)
 import { assessMarket, evaluateCandidate, shouldAllowEntry } from "./agentic.js";
+import { scoreEarlyAccumulation } from "./early-accumulation.js";
 
 const START_BALANCE = 50;
 const STAKE = 5;
@@ -98,6 +99,8 @@ async function scan(limit = SCAN_LIMIT) {
       const liq = Number(p.liquidity?.usd || 0);
       const vol = Number(p.volume?.h24 || 0);
       const tx = Number(p.txns?.h24?.buys || 0) + Number(p.txns?.h24?.sells || 0);
+      const buys5m = Number(p.txns?.m5?.buys || 0), sells5m = Number(p.txns?.m5?.sells || 0);
+      const buys1h = Number(p.txns?.h1?.buys || 0), sells1h = Number(p.txns?.h1?.sells || 0);
       const change = Number(p.priceChange?.h24 || 0);
       const sec = await security(item.chain, item.address);
       let score =
