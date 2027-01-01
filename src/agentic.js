@@ -64,7 +64,7 @@ export function evaluateCandidate(c, market) {
   if (c.pairAgeHours > 0 && c.pairAgeHours < 1) riskFlags.push("VERY_NEW_PAIR");
   const marketAdj = market.regime === "RISK_ON" ? 5 : market.regime === "RISK_OFF" ? -25 : -5;
   const consensus = Math.round(clamp(momentum * 0.28 + flow * 0.25 + depth * 0.22 + sec * 0.25 + marketAdj));
-  const blocked = c.security?.status !== "SAFE" || liq < 20000 || tx < 50 ||
+  const blocked = c.security?.status !== "SAFE" || c.earlyEligible !== true || liq < 20000 || tx < 50 ||
     riskFlags.includes("VOLUME_LIQUIDITY_ANOMALY") || riskFlags.includes("PUMP_CHASING_RISK") ||
     market.regime === "RISK_OFF" || !market.solBenchmarkOk;
   const decision = blocked ? "AVOID" : consensus >= 76 ? "WATCH_ENTRY" : "WATCH";
@@ -86,7 +86,7 @@ export function shouldAllowEntry(candidate, market) {
     market.solBenchmarkOk === true &&
     Number(market.sampleSize || 0) >= 5 &&
     candidate.decision === "WATCH_ENTRY" &&
-    Number(candidate.agentScore || 0) >= 76 &&
+    Number(candidate.agentScore || 0) >= 76 &&\n    candidate.earlyEligible === true && Number(candidate.earlyScore || 0) >= 68 &&
     candidate.security?.status === "SAFE" &&
     Number(candidate.liquidityUsd || 0) >= 20000 &&
     Number(candidate.volume24hUsd || 0) >= 30000 &&
