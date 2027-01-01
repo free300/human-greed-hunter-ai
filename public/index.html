@@ -66,6 +66,11 @@ h2{font-size:15px;margin:0 0 8px}
   <button class="alt" id="reset">RESET WALLET</button>
 </div>
 <p class="muted" id="last">Memuat laporan…</p>
+<section class="card">
+  <h2>Agentic market intelligence</h2>
+  <div id="market" class="kv"><div>Market regime<b>Belum discan</b></div></div>
+  <p class="muted">Konsensus enam agen: regime, momentum, order flow, liquidity, security dan risk veto. Hasil scan adalah penilaian probabilistik berbasis aturan, bukan prediksi pasti.</p>
+</section>
 
 <section class="card">
   <h2>Ringkasan laporan</h2>
@@ -98,8 +103,8 @@ h2{font-size:15px;margin:0 0 8px}
 </section>
 
 <section class="card">
-  <h2>Kandidat market</h2>
-  <div class="scroll"><table><thead><tr><th>Token</th><th>Chain</th><th>Score</th><th>24h</th><th>Likuiditas</th><th>Security</th><th>Harga</th></tr></thead><tbody id="candidates"><tr><td colspan="7">Tekan SCAN NOW.</td></tr></tbody></table></div>
+  <h2>Kandidat market · Agent consensus</h2>
+  <div class="scroll"><table><thead><tr><th>Token</th><th>Chain</th><th>Legacy</th><th>Agent score</th><th>Keputusan</th><th>Momentum / Flow / Liquidity / Security</th><th>24h</th><th>Likuiditas</th><th>Harga</th></tr></thead><tbody id="candidates"><tr><td colspan="9">Tekan SCAN NOW.</td></tr></tbody></table></div>
 </section>
 
 <p class="muted">Data pasar: DexScreener · Security: RugCheck/GoPlus bila tersedia · Hasil simulasi tidak menjamin hasil dengan uang asli (likuiditas, slippage, dan latensi nyata berbeda).</p>
@@ -178,9 +183,11 @@ async function refresh() {
 
 function showCandidates(a) {
   $("candidates").innerHTML = a.map(c =>
-    "<tr>" + td("<b>" + safe(c.symbol) + "</b><div class='muted'>" + safe(c.name) + "</div>") + td(safe(c.chain)) + td(c.score + "/100") + td(c.change24h + "%") +
-    td(usd(c.liquidityUsd)) + td(safe(c.security.status), c.security.status === "RISK" ? "bad" : c.security.status === "SAFE" ? "good" : "unknown") + td(px(c.priceUsd)) + "</tr>"
-  ).join("") || empty(7, "Tidak ada kandidat.");
+    "<tr>" + td("<b>" + safe(c.symbol) + "</b><div class='muted'>" + safe(c.name) + "</div>") + td(safe(c.chain)) +
+    td(c.score + "/100") + td(c.agentScore + "/100") + td(safe(c.decision), c.decision === "AVOID" ? "bad" : c.decision === "WATCH_ENTRY" ? "good" : "unknown") +
+    td([c.agents?.momentum, c.agents?.orderFlow, c.agents?.liquidity, c.agents?.security].map(x => x == null ? "-" : x).join(" / ")) +
+    td(c.change24h + "%") + td(usd(c.liquidityUsd)) + td(px(c.priceUsd)) + "</tr>"
+  ).join("") || empty(9, "Tidak ada kandidat.");
 }
 
 async function admin(action, confirmMsg) {
@@ -205,7 +212,16 @@ $("scan").onclick = async () => {
     const r = await fetch("/api/scan", { cache: "no-store" }), d = await r.json();
     if (!r.ok || !d.ok) throw Error(d.error || "Scan gagal");
     showCandidates(d.candidates || []);
-    $("last").textContent = "Scan manual " + when(d.scannedAt) + " · " + (d.candidates || []).length + " kandidat (hanya tampilan, engine server berjalan sendiri).";
+    const m = d.market || {};
+    $("market").innerHTML = [
+      ["Market regime", safe(m.regime || "UNKNOWN")],
+      ["Confidence", safe(m.confidence ?? 0) + "%"],
+      ["Breadth", safe(m.breadth ?? 0) + "/100"],
+      ["Buy pressure", safe(m.buyPressure ?? 0)],
+      ["Avg change 1h", safe(m.avgChange1h ?? 0) + "%"],
+      ["Sample", safe(m.sampleSize ?? 0) + " token"]
+    ].map(x => "<div>" + x[0] + "<b>" + x[1] + "</b></div>").join("");
+    $("last").textContent = "Scan manual " + when(d.scannedAt) + " · " + (d.candidates || []).length + " kandidat · " + (m.reason || "Market context unavailable");
   } catch (e) { $("last").textContent = "Scan gagal: " + e.message; }
 };
 
