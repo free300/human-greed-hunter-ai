@@ -50,6 +50,25 @@ async function security(chain, address) {
   }
 }
 
+async function solMarketContext() {
+  try {
+    const wrappedSol = "So11111111111111111111111111111111111111112";
+    const d = await get("https://api.dexscreener.com/latest/dex/tokens/" + wrappedSol);
+    const p = (d.pairs || [])
+      .filter(x => String(x.chainId).toLowerCase() === "solana")
+      .sort((a, b) => Number(b.liquidity?.usd || 0) - Number(a.liquidity?.usd || 0))[0];
+    if (!p) return null;
+    return {
+      priceUsd: Number(p.priceUsd || 0),
+      change1h: Number(p.priceChange?.h1 || 0),
+      change6h: Number(p.priceChange?.h6 || 0),
+      change24h: Number(p.priceChange?.h24 || 0),
+      liquidityUsd: Number(p.liquidity?.usd || 0),
+      volume24hUsd: Number(p.volume?.h24 || 0)
+    };
+  } catch (e) { return null; }
+}
+
 async function scan(limit = SCAN_LIMIT) {
   const urls = [
     "https://api.dexscreener.com/token-boosts/latest/v1",
@@ -112,10 +131,11 @@ async function scan(limit = SCAN_LIMIT) {
     }
   }));
   const rawCandidates = results.filter(Boolean).sort((a, b) => b.score - a.score);
-  const market = assessMarket(rawCandidates);
+  const solContext = await solMarketContext();
+  const market = assessMarket(rawCandidates, solContext);
   const candidates = rawCandidates.map(c => ({ ...c, ...evaluateCandidate(c, market) }))
     .sort((a, b) => b.agentScore - a.agentScore);
-  return { ok: true, scannedAt: new Date().toISOString(), market, candidates };
+  return { ok: true, scannedAt: new Date().toISOString(), market, solMarket: solContext, candidates };
 }
 
 // Harga terkini satu token (langsung per token, tidak tergantung daftar scan)
