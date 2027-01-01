@@ -373,7 +373,7 @@ export default {
     const u = new URL(request.url);
 
     if (u.pathname === "/api/health") {
-      return json({ ok: true, service: "Human Greed Hunter AI", mode: "PAPER_ONLY", version: "0.3.0", serverEngine: true });
+      return json({ ok: true, service: "Human Greed Hunter AI", mode: "PAPER_ONLY", version: "0.4.0", serverEngine: true, strategy: "SOLANA_AGENTIC_PAPER", liveTrading: false });
     }
     if (u.pathname === "/api/scan" && request.method === "GET") {
       try { return json(await scan()); } catch (e) { return json({ ok: false, error: e.message, candidates: [] }, 502); }
