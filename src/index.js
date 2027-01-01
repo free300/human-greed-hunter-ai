@@ -119,6 +119,9 @@ async function scan(limit = SCAN_LIMIT) {
         liquidityUsd: Math.round(liq),
         volume24hUsd: Math.round(vol),
         txns24h: tx,
+        buys5m, sells5m, buys1h, sells1h,
+        volume5mUsd: Number(p.volume?.m5 || 0),
+        volume1hUsd: Number(p.volume?.h1 || 0),
         change24h: Number(change.toFixed(2)),
         change5m: Number(p.priceChange?.m5 || 0),
         change1h: Number(p.priceChange?.h1 || 0),
@@ -136,8 +139,11 @@ async function scan(limit = SCAN_LIMIT) {
   const rawCandidates = results.filter(Boolean).sort((a, b) => b.score - a.score);
   const solContext = await solMarketContext();
   const market = assessMarket(rawCandidates, solContext);
-  const candidates = rawCandidates.map(c => ({ ...c, ...evaluateCandidate(c, market) }))
-    .sort((a, b) => b.agentScore - a.agentScore);
+  const candidates = rawCandidates.map(c => {
+    const early = scoreEarlyAccumulation(c);
+    const enriched = { ...c, ...early };
+    return { ...enriched, ...evaluateCandidate(enriched, market) };
+  }).sort((a, b) => (b.earlyScore - a.earlyScore) || (b.agentScore - a.agentScore));
   return { ok: true, scannedAt: new Date().toISOString(), market, solMarket: solContext, candidates };
 }
 
