@@ -409,6 +409,70 @@ async function buildReport(env) {
   };
 }
 
+function pickOnchainEvent(tx, receivedAt) {
+  if (!tx || typeof tx !== "object") return null;
+  const signature = String(tx.signature || tx.transaction?.signatures?.[0] || "").trim();
+  if (!signature || signature.length > 180) return null;
+  const tokenTransfers = Array.isArray(tx.tokenTransfers) ? tx.tokenTransfers.slice(0, 100).map(x => ({
+    mint: String(x.mint || "").slice(0, 80),
+    from: String(x.fromUserAccount || x.fromTokenAccount || "").slice(0, 100),
+    to: String(x.toUserAccount || x.toTokenAccount || "").slice(0, 100),
+    amount: Number(x.tokenAmount || 0)
+  })) : [];
+  const nativeTransfers = Array.isArray(tx.nativeTransfers) ? tx.nativeTransfers.slice(0, 100).map(x => ({
+    from: String(x.fromUserAccount || "").slice(0, 100),
+    to: String(x.toUserAccount || "").slice(0, 100),
+    amountLamports: Number(x.amount || 0)
+  })) : [];
+  const accountKeys = Array.isArray(tx.accountData) ? tx.accountData.slice(0, 80).map(x => String(x.account || "").slice(0, 100)).filter(Boolean) : [];
+  return {
+    signature,
+    blockTime: Number.isFinite(Number(tx.timestamp)) ? Number(tx.timestamp) : (Number.isFinite(Number(tx.blockTime)) ? Number(tx.blockTime) : null),
+    type: String(tx.type || tx.transactionType || "UNKNOWN").slice(0, 64),
+    feePayer: String(tx.feePayer || tx.accountData?.[0]?.account || "").slice(0, 100),
+    tokenTransfers,
+    nativeTransfers,
+    accountKeys,
+    receivedAt
+  };
+}
+
+async function onchainStatus(env) {
+  try {
+    const r = await env.DB.prepare("SELECT COUNT(*) AS events, COUNT(DISTINCT fee_payer) AS fee_payers, MAX(block_time) AS latest_block_time, MAX(received_at) AS latest_received_at FROM onchain_events").first();
+    return { ok: true, configured: !!env.HELIUS_WEBHOOK_SECRET, source: "HELIUS_WEBHOOK", ...r };
+  } catch (e) {
+    return { ok: false, configured: !!env.HELIUS_WEBHOOK_SECRET, source: "HELIUS_WEBHOOK", error: "Migration 0004 belum diterapkan" };
+  }
+}
+
+async function ingestHelius(request, env) {
+  if (!env.HELIUS_WEBHOOK_SECRET) return json({ ok: false, error: "HELIUS_WEBHOOK_SECRET belum dikonfigurasi" }, 503);
+  const auth = request.headers.get("authorization") || request.headers.get("x-helius-secret") || "";
+  if (!safeEqual(auth, String(env.HELIUS_WEBHOOK_SECRET))) return json({ ok: false, error: "Unauthorized" }, 401);
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > 1_000_000) return json({ ok: false, error: "Payload terlalu besar" }, 413);
+  let raw;
+  try { raw = await request.text(); } catch { return json({ ok: false, error: "Payload tidak terbaca" }, 400); }
+  if (raw.length > 1_000_000) return json({ ok: false, error: "Payload terlalu besar" }, 413);
+  let body;
+  try { body = JSON.parse(raw); } catch { return json({ ok: false, error: "JSON tidak valid" }, 400); }
+  const items = Array.isArray(body) ? body.slice(0, 50) : [body];
+  const receivedAt = new Date().toISOString();
+  const rows = items.map(x => pickOnchainEvent(x, receivedAt)).filter(Boolean);
+  if (!rows.length) return json({ ok: true, received: items.length, accepted: 0, inserted: 0 });
+  try {
+    const stmts = rows.map(x => env.DB.prepare(
+      "INSERT OR IGNORE INTO onchain_events(signature,block_time,event_type,fee_payer,source,token_transfers_json,native_transfers_json,account_keys_json,received_at) VALUES(?,?,?,?,?,?,?,?,?)"
+    ).bind(x.signature, x.blockTime, x.type, x.feePayer, "helius", JSON.stringify(x.tokenTransfers), JSON.stringify(x.nativeTransfers), JSON.stringify(x.accountKeys), x.receivedAt));
+    const results = await env.DB.batch(stmts);
+    const inserted = results.reduce((sum, r) => sum + Number(r.meta?.changes || 0), 0);
+    return json({ ok: true, received: items.length, accepted: rows.length, inserted, duplicates: rows.length - inserted });
+  } catch (e) {
+    return json({ ok: false, error: "Database ingest gagal: " + String(e.message || e).slice(0, 160) }, 503);
+  }
+}
+
 function safeEqual(a, b) {
   if (a.length !== b.length) return false;
   let r = 0;
@@ -424,6 +488,12 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204 }); // tanpa CORS: hanya dashboard sendiri yang boleh memanggil
     const u = new URL(request.url);
 
+    if (u.pathname === "/api/onchain/helius" && request.method === "POST") {
+      return ingestHelius(request, env);
+    }
+    if (u.pathname === "/api/onchain/status" && request.method === "GET") {
+      return json(await onchainStatus(env));
+    }
     if (u.pathname === "/api/health") {
       return json({ ok: true, service: "Human Greed Hunter AI", mode: "PAPER_ONLY", version: "0.5.0", serverEngine: true, strategy: "SOLANA_AGENTIC_PAPER", liveTrading: false });
     }
