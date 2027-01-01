@@ -46,7 +46,7 @@ h2{font-size:15px;margin:0 0 8px}
   </div>
   <span class="pill" id="status">MEMUAT…</span>
 </header>
-<div class="warn" id="warn">SIMULASI SAJA — tidak mengirim order ke blockchain atau exchange. Engine berjalan sendiri di server (cron tiap menit); halaman ini hanya untuk memantau. Skor adalah heuristik, bukan prediksi pump.</div>
+<div class="warn" id="warn">SIMULASI SAJA — tidak mengirim order ke blockchain atau exchange. Engine berjalan sendiri di server (cron tiap menit); halaman ini hanya untuk memantau. Skor early accumulation memakai transaksi 5m/1h, rasio beli, volume relatif, usia pool, likuiditas, dan keamanan. Skor adalah heuristik, bukan prediksi pump.</div>
 
 <section class="grid">
   <div class="card"><div class="muted">Equity (kas + posisi)</div><div class="metric" id="equity">-</div></div>
@@ -103,8 +103,8 @@ h2{font-size:15px;margin:0 0 8px}
 </section>
 
 <section class="card">
-  <h2>Kandidat Solana · Agent consensus</h2>
-  <div class="scroll"><table><thead><tr><th>Token</th><th>Chain</th><th>Legacy</th><th>Agent score</th><th>Keputusan</th><th>Momentum / Flow / Liquidity / Security</th><th>24h</th><th>Likuiditas</th><th>Harga</th></tr></thead><tbody id="candidates"><tr><td colspan="9">Tekan SCAN NOW.</td></tr></tbody></table></div>
+  <h2>Kandidat Solana · Early accumulation + agent consensus</h2>
+  <div class="scroll"><table><thead><tr><th>Token</th><th>Chain</th><th>Legacy</th><th>Early score</th><th>Agent score</th><th>Keputusan</th><th>Momentum / Flow / Liquidity / Security</th><th>24h</th><th>Likuiditas</th><th>Harga</th></tr></thead><tbody id="candidates"><tr><td colspan="9">Tekan SCAN NOW.</td></tr></tbody></table></div>
 </section>
 
 <p class="muted">Data pasar: DexScreener · Security: RugCheck/GoPlus bila tersedia · Hasil simulasi tidak menjamin hasil dengan uang asli (likuiditas, slippage, dan latensi nyata berbeda).</p>
@@ -184,7 +184,7 @@ async function refresh() {
 function showCandidates(a) {
   $("candidates").innerHTML = a.map(c =>
     "<tr>" + td("<b>" + safe(c.symbol) + "</b><div class='muted'>" + safe(c.name) + "</div>") + td(safe(c.chain)) +
-    td(c.score + "/100") + td(c.agentScore + "/100") + td(safe(c.decision), c.decision === "AVOID" ? "bad" : c.decision === "WATCH_ENTRY" ? "good" : "unknown") +
+    td((c.earlyScore ?? 0) + "/100") + td(c.agentScore + "/100") + td(safe(c.earlySignal || c.decision), c.decision === "AVOID" ? "bad" : c.decision === "WATCH_ENTRY" ? "good" : "unknown") +
     td([c.agents?.momentum, c.agents?.orderFlow, c.agents?.liquidity, c.agents?.security].map(x => x == null ? "-" : x).join(" / ")) +
     td(c.change24h + "%") + td(usd(c.liquidityUsd)) + td(px(c.priceUsd)) + "</tr>"
   ).join("") || empty(9, "Tidak ada kandidat.");
