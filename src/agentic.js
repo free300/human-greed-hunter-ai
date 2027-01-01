@@ -3,7 +3,7 @@
 const clamp = (n, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Number.isFinite(n) ? n : lo));
 const num = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
 
-export function assessMarket(candidates = []) {
+export function assessMarket(candidates = [], solContext = null) {
   const rows = candidates.filter(c => c.chain === "solana");
   if (!rows.length) return {
     regime: "UNKNOWN", confidence: 0, breadth: 0, avgChange1h: 0,
@@ -19,8 +19,13 @@ export function assessMarket(candidates = []) {
   const volume = avg("volume24hUsd");
   const breadth = Math.round(100 * (positive1h * 0.55 + positive6h * 0.45));
   let regime = "NEUTRAL";
-  if (breadth >= 65 && avgChange1h > 0 && buyPressure >= 0.53) regime = "RISK_ON";
-  if (breadth <= 35 || (avgChange1h < -3 && buyPressure < 0.46)) regime = "RISK_OFF";
+  const sol1h = num(solContext?.change1h);
+  const sol6h = num(solContext?.change6h);
+  const solBenchmarkOk = !!solContext && Number(solContext.priceUsd) > 0;
+  if (breadth >= 65 && avgChange1h > 0 && buyPressure >= 0.53 &&
+      solBenchmarkOk && sol1h > -1 && sol6h > -2) regime = "RISK_ON";
+  if (breadth <= 35 || (avgChange1h < -3 && buyPressure < 0.46) ||
+      (solBenchmarkOk && (sol1h <= -3 || sol6h <= -6))) regime = "RISK_OFF";
   const confidence = Math.round(clamp(35 + Math.abs(breadth - 50) * 0.7 + Math.min(15, rows.length)));
   const reason = regime === "RISK_ON"
     ? "Breadth positif dan tekanan beli mendukung momentum."
@@ -31,7 +36,11 @@ export function assessMarket(candidates = []) {
     regime, confidence, breadth, avgChange1h: Number(avgChange1h.toFixed(2)),
     avgChange6h: Number(avgChange6h.toFixed(2)), buyPressure: Number(buyPressure.toFixed(3)),
     avgLiquidityUsd: Math.round(liquidity), avgVolume24hUsd: Math.round(volume),
-    sampleSize: rows.length, reason
+    sampleSize: rows.length, solBenchmarkOk,
+    solPriceUsd: solBenchmarkOk ? Number(solContext.priceUsd) : null,
+    solChange1h: solBenchmarkOk ? Number(sol1h.toFixed(2)) : null,
+    solChange6h: solBenchmarkOk ? Number(sol6h.toFixed(2)) : null,
+    reason: !solBenchmarkOk ? "Benchmark SOL tidak tersedia; sistem tidak boleh membuka posisi baru." : reason
   };
 }
 
@@ -57,7 +66,7 @@ export function evaluateCandidate(c, market) {
   const consensus = Math.round(clamp(momentum * 0.28 + flow * 0.25 + depth * 0.22 + sec * 0.25 + marketAdj));
   const blocked = c.security?.status !== "SAFE" || liq < 20000 || tx < 50 ||
     riskFlags.includes("VOLUME_LIQUIDITY_ANOMALY") || riskFlags.includes("PUMP_CHASING_RISK") ||
-    market.regime === "RISK_OFF";
+    market.regime === "RISK_OFF" || !market.solBenchmarkOk;
   const decision = blocked ? "AVOID" : consensus >= 76 ? "WATCH_ENTRY" : "WATCH";
   return {
     agentScore: consensus, decision, blocked, riskFlags,
@@ -74,6 +83,7 @@ export function evaluateCandidate(c, market) {
 export function shouldAllowEntry(candidate, market) {
   return candidate.chain === "solana" &&
     market.regime === "RISK_ON" &&
+    market.solBenchmarkOk === true &&
     Number(market.sampleSize || 0) >= 5 &&
     candidate.decision === "WATCH_ENTRY" &&
     Number(candidate.agentScore || 0) >= 76 &&
