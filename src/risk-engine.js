@@ -40,17 +40,18 @@ export function buildTradePlan({
 }
 
 /** Decide an exit from observed position state; caller must validate fresh executable quotes. */
-export function evaluateExit({ entryPrice, currentPrice, highWaterPrice, stopPrice, tp1Done = false, tp2Done = false, securitySafe = true, ageMinutes = 0, maxHoldingMinutes = 240 } = {}) {
+export function evaluateExit({ entryPrice, currentPrice, highWaterPrice, stopPrice, tp1Done = false, tp2Done = false, securitySafe = true, ageMinutes = 0, maxHoldingMinutes = 240, trailingDrawdownPct = 5 } = {}) {
   const entry = n(entryPrice), price = n(currentPrice), high = Math.max(n(highWaterPrice), price);
   if (!securitySafe) return { action: "SELL_ALL", reason: "SECURITY_BREACH" };
   if (entry <= 0 || price <= 0) return { action: "HOLD", reason: "INVALID_PRICE_DATA" };
   if (price <= n(stopPrice)) return { action: "SELL_ALL", reason: "STOP_LOSS" };
   const r = (price / entry) - 1;
-  if (!tp1Done && r >= (n(stopPrice) > 0 ? (entry - n(stopPrice)) / entry : 0.06)) return { action: "SELL_PARTIAL", sellPct: 50, reason: "TAKE_PROFIT_1" };
-  if (tp1Done && !tp2Done && r >= 0.12) return { action: "SELL_PARTIAL", sellPct: 25, reason: "TAKE_PROFIT_2" };
+  const stopDistance = n(stopPrice) > 0 ? (entry - n(stopPrice)) / entry : 0.06;
+  if (!tp1Done && r >= stopDistance) return { action: "SELL_PARTIAL", sellPct: 50, reason: "TAKE_PROFIT_1" };
+  if (tp1Done && !tp2Done && r >= stopDistance * 2) return { action: "SELL_PARTIAL", sellPct: 25, reason: "TAKE_PROFIT_2" };
   if (tp1Done) {
     const drawdown = (high - price) / high;
-    if (drawdown >= 0.05) return { action: "SELL_ALL", reason: "TRAILING_STOP" };
+    if (drawdown >= clamp(trailingDrawdownPct, 1, 20) / 100) return { action: "SELL_ALL", reason: "TRAILING_STOP" };
   }
   if (n(ageMinutes) >= n(maxHoldingMinutes)) return { action: "SELL_ALL", reason: "TIME_STOP" };
   return { action: "HOLD", reason: "POSITION_WITHIN_PLAN" };
