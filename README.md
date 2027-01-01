@@ -33,7 +33,7 @@ Database ID bukan password. Jangan pernah membagikan API token Cloudflare, priva
 
 
 ## On-chain intelligence ingestion (tahap awal)
-- Endpoint webhook: `POST /api/onchain/helius`; status: `GET /api/onchain/status`.
+- Endpoint webhook: `POST /api/onchain/helius`; status: `GET /api/onchain/status` and `GET /api/onchain/intelligence`.
 - Tambahkan Cloudflare Worker Secret bernama `HELIUS_WEBHOOK_SECRET`. Nilainya harus sama persis dengan `authHeader` yang dikonfigurasi pada webhook Helius; endpoint memeriksa header `Authorization` (fallback `x-helius-secret`).
 - Atur webhook Helius untuk jaringan Solana dan URL Worker di atas. Mulai dari transaksi yang relevan dengan token/wallet/program yang dipantau; jangan mengirim semua transaksi jaringan ke Worker.
 - Payload dibatasi 1 MB dan maksimal 50 transaksi per request. Signature dideduplikasi di D1. Data yang disimpan dibatasi ke signature, waktu blok, tipe, fee payer, transfer token/native, dan daftar account.
@@ -63,3 +63,6 @@ Butuh Node.js 20+.
 - `GET /api/signals` — statistik return sinyal awal pada horizon 5/15/30/60 menit
 - `GET /api/engine` — status engine
 - `POST /api/engine` dengan header `x-admin-key` dan body `{"action":"start"}`, `{"action":"stop"}`, atau `{"action":"reset"}`
+
+
+The intelligence endpoint summarizes only the latest 500 stored webhook events: observed fee payers, token mints, and repeated transfer edges. These are review leads, not wallet ownership attribution or proof of coordinated activity. It does not trigger trading.
