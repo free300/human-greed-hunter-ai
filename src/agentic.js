@@ -86,7 +86,8 @@ export function shouldAllowEntry(candidate, market) {
     market.solBenchmarkOk === true &&
     Number(market.sampleSize || 0) >= 5 &&
     candidate.decision === "WATCH_ENTRY" &&
-    Number(candidate.agentScore || 0) >= 76 &&\n    candidate.earlyEligible === true && Number(candidate.earlyScore || 0) >= 68 &&
+    Number(candidate.agentScore || 0) >= 76 &&
+    candidate.earlyEligible === true && Number(candidate.earlyScore || 0) >= 68 &&
     candidate.security?.status === "SAFE" &&
     Number(candidate.liquidityUsd || 0) >= 20000 &&
     Number(candidate.volume24hUsd || 0) >= 30000 &&
