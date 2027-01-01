@@ -3,7 +3,7 @@
 Solana meme-token scanner dengan engine **paper-trading-only** yang berjalan otonom di server (Cloudflare Worker + D1, cron tiap menit).
 
 ## Fitur
-- Discovery DexScreener khusus Solana (chain lain tidak dapat membuka posisi).\n- **Agentic market reasoning**: enam agen spesialis (Market Regime, Momentum, Order Flow, Liquidity, Security/Risk, Consensus).\n- Market regime Solana: `RISK_ON`, `NEUTRAL`, `RISK_OFF`, berdasarkan breadth token, buy pressure, dan benchmark harga SOL (1h/6h). Benchmark SOL tidak tersedia = entry dikunci.\n- Skor konsensus transparan dengan risk veto; entry paper hanya jika early accumulation ≥68 dan konsensus ≥76, minimal 5 sampel pasar, rezim `RISK_ON`, keamanan `SAFE`, likuiditas ≥$20.000, volume 24 jam ≥$30.000, dan transaksi ≥50.\n- **Early accumulation scoring**: transaksi beli/jual 5m dan 1h, rasio pembeli, akselerasi volume, usia pool, likuiditas, dan batas anti-kejar-harga. Kandidat tanpa data transaksi terbaru tidak boleh masuk paper entry.\n- Data multi-timeframe 5m/1h/6h/24h, deteksi pump-chasing dan anomali volume/likuiditas.
+- Discovery DexScreener khusus Solana (chain lain tidak dapat membuka posisi). Kandidat discovery saat ini berasal dari token profiles/boosts, bukan seluruh launch on-chain; breadth dihitung dari sampel kandidat tersebut dan tidak boleh dianggap sebagai indeks seluruh pasar.\n- **Agentic market reasoning**: enam agen spesialis (Market Regime, Momentum, Order Flow, Liquidity, Security/Risk, Consensus).\n- Market regime Solana: `RISK_ON`, `NEUTRAL`, `RISK_OFF`, berdasarkan breadth token, buy pressure, dan benchmark harga SOL (1h/6h). Benchmark SOL tidak tersedia = entry dikunci.\n- Skor konsensus transparan dengan risk veto; entry paper hanya jika early accumulation ≥68 dan konsensus ≥76, minimal 5 sampel pasar, rezim `RISK_ON`, keamanan `SAFE`, likuiditas ≥$20.000, volume 24 jam ≥$30.000, dan transaksi ≥50.\n- **Early accumulation scoring**: transaksi beli/jual 5m dan 1h, rasio pembeli, akselerasi volume, usia pool, likuiditas, dan batas anti-kejar-harga. Kandidat tanpa data transaksi terbaru tidak boleh masuk paper entry.\n- Data multi-timeframe 5m/1h/6h/24h, deteksi pump-chasing dan anomali volume/likuiditas.
 - Cek keamanan via RugCheck dan GoPlus. Hasil UNKNOWN atau RISK diblokir dari entry.
 - Wallet simulasi $50, $5 per posisi, maksimal 3 posisi terbuka.
 - Stop loss 12%, take profit 25%, batas rugi harian $5 (circuit breaker).
@@ -31,7 +31,7 @@ Database ID bukan password. Jangan pernah membagikan API token Cloudflare, priva
 - Jumlah token yang dicek per scan dibatasi (`SCAN_LIMIT`) supaya muat di batas subrequest paket gratis Cloudflare.
 
 ## Batasan penting
-Proyek ini tidak mengirim transaksi blockchain, tidak terhubung ke wallet, dan tidak memperdagangkan dana asli. Agentic layer saat ini adalah sistem multi-agen deterministik yang dapat diaudit, bukan LLM terlatih dan bukan prediksi pump. Hasil bersih dari pihak ketiga bukan jaminan token aman. Cron berjalan paling cepat tiap menit. Hasil paper trading **tidak menjamin** hasil dengan uang asli: likuiditas, slippage, biaya jaringan, dan latensi nyata bisa jauh lebih buruk. Evaluasi riwayat minimal beberapa minggu sebelum mempertimbangkan versi riil.
+Proyek ini tidak mengirim transaksi blockchain, tidak terhubung ke wallet, dan tidak memperdagangkan dana asli. Agentic layer saat ini adalah sistem multi-agen deterministik yang dapat diaudit, bukan LLM terlatih dan bukan prediksi pump. Data awal belum mencakup parsing transaksi launchpad, riwayat funder-wallet graph, kepemilikan top holders, LP lock verification, atau sentimen sosial terukur. Early score hanya menggunakan agregat 5m/1h dari DexScreener, sehingga belum setara dengan intelijen on-chain penuh. Hasil bersih dari pihak ketiga bukan jaminan token aman. Cron berjalan paling cepat tiap menit. Hasil paper trading **tidak menjamin** hasil dengan uang asli: likuiditas, slippage, biaya jaringan, dan latensi nyata bisa jauh lebih buruk. Evaluasi riwayat minimal beberapa minggu sebelum mempertimbangkan versi riil.
 
 ## Jalankan lokal
 Butuh Node.js 20+.
@@ -41,7 +41,8 @@ Butuh Node.js 20+.
 
 ## API
 - `GET /api/health`
-- `GET /api/scan` — scan manual (hanya tampilan), mengembalikan market regime dan skor agen\n- `GET /api/agents` — ringkasan keputusan multi-agent, market regime, dan 20 kandidat teratas
+- `GET /api/scan` — scan manual (hanya tampilan), mengembalikan market regime dan skor agen
+- `GET /api/agents` — ringkasan keputusan multi-agent, market regime, dan 20 kandidat teratas
 - `GET /api/report` — laporan lengkap: ringkasan, posisi, per hari, per alasan keluar, log transaksi, riwayat trade
 - `GET /api/engine` — status engine
 - `POST /api/engine` dengan header `x-admin-key` dan body `{"action":"start"}`, `{"action":"stop"}`, atau `{"action":"reset"}`
