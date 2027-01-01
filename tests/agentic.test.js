@@ -35,7 +35,7 @@ test("RISK_OFF regime vetoes new entries", () => {
 });
 
 test("strong safe candidate can reach WATCH_ENTRY in RISK_ON", () => {
-  const market = assessMarket([bullish("A"), bullish("B"), bullish("C")]);
+  const market = assessMarket([bullish("A"), bullish("B"), bullish("C")], { priceUsd: 180, change1h: 1.2, change6h: 2.5 });
   const decision = evaluateCandidate(bullish("TEST"), market);
   assert.equal(decision.blocked, false);
   assert.equal(decision.decision, "WATCH_ENTRY");
