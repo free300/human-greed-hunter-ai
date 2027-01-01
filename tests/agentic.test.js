@@ -87,3 +87,15 @@ test("early accumulation score flags price expansion instead of chasing it", asy
   assert.equal(expanded.earlyEligible, false);
   assert.ok(expanded.earlyFlags.includes("PRICE_ALREADY_EXPANDED"));
 });
+
+test("early accumulation score accepts a balanced pre-breakout candidate", async () => {
+  const { scoreEarlyAccumulation } = await import("../src/early-accumulation.js");
+  const signal = scoreEarlyAccumulation({
+    security: { status: "SAFE" }, liquidityUsd: 60000, pairAgeHours: 6,
+    change5m: 2, change1h: 4, buys5m: 56, sells5m: 24,
+    buys1h: 140, sells1h: 60, volume5mUsd: 30000, volume1hUsd: 100000
+  });
+  assert.equal(signal.earlyEligible, true);
+  assert.ok(signal.earlyScore >= 68);
+  assert.equal(signal.earlySignal, "EARLY_ACCUMULATION");
+});
