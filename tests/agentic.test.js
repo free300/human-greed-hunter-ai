@@ -4,7 +4,8 @@ import { assessMarket, evaluateCandidate, shouldAllowEntry } from "../src/agenti
 
 const bullish = (symbol) => ({
   chain: "solana", symbol, change5m: 5, change1h: 15, change6h: 22, change24h: 35,
-  buyRatio: 0.72, liquidityUsd: 50000, volume24hUsd: 100000, txns24h: 800,\n  earlyScore: 82, earlyEligible: true,
+  buyRatio: 0.72, liquidityUsd: 50000, volume24hUsd: 100000, txns24h: 800,
+  earlyScore: 82, earlyEligible: true,
   pairAgeHours: 12, security: { status: "SAFE" }
 });
 
