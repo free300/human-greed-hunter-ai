@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "check": "node --check src/index.js && node --check src/agentic.js && node --check src/early-accumulation.js",
+    "check": "node --check src/index.js && node --check src/agentic.js && node --check src/early-accumulation.js && node --check src/risk-engine.js && node --check src/onchain-intelligence.js && node --check src/swap-fee-policy.js",
     "test": "node --test"
   },
   "devDependencies": {
