@@ -70,3 +70,16 @@ export function evaluateCandidate(c, market) {
       : "Konsensus agen lolos filter awal; tetap perlu konfirmasi pada siklus berikutnya."
   };
 }
+
+export function shouldAllowEntry(candidate, market) {
+  return candidate.chain === "solana" &&
+    market.regime === "RISK_ON" &&
+    Number(market.sampleSize || 0) >= 5 &&
+    candidate.decision === "WATCH_ENTRY" &&
+    Number(candidate.agentScore || 0) >= 76 &&
+    candidate.security?.status === "SAFE" &&
+    Number(candidate.liquidityUsd || 0) >= 20000 &&
+    Number(candidate.volume24hUsd || 0) >= 30000 &&
+    Number(candidate.txns24h || 0) >= 50 &&
+    Number(candidate.priceUsd || 0) > 0;
+}
